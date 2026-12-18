@@ -1180,7 +1180,7 @@
         <div class="mem-head"><b>Компания</b><small>${answered} из ${G()} ответили</small>${!guest && !r.result ? `<button class="mem-edit press" data-act="roomSize">Изменить</button>` : ""}</div>
         <div class="bar"><i style="width:${Math.round((answered / G()) * 100)}%"></i></div>
         <div class="mem-list">${calc.ms.map((m) => `
-          <div class="mem${m.slot ? " wait" : ""}${newMember === m.id ? " pop" : ""}" data-id="${m.id}">${avatar(m)}<b>${label(m)}</b><small>${status(m)}</small></div>`).join("")}
+          <div class="mem${m.slot ? " wait" : ""}${newMember === m.id ? " pop" : ""}" data-id="${m.id}">${avatar(m)}${m.slot ? "" : `<b>${label(m)}</b>`}<small>${status(m)}</small></div>`).join("")}
         </div>
         ${guest ? (waiting.length ? `<button class="nudge press" data-act="guestCopy">Ждём ещё ${waiting.length} · скопировать ссылку</button>` : "")
           : r.stage !== "live" ? `<button class="nudge press" data-act="invite">Скопировать ссылку для компании</button>`
