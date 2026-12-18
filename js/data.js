@@ -23,6 +23,11 @@ const PHOTO = {
   flat1: "Modern living room with stylish furniture and a view of the outdoors in a cozy apartment setting.jpg",
   flat2: "Living room (Unsplash).jpg",
   flat3: "Living Room.jpg",
+  kgdCover: "Kaliningrad 05-2017 img07 Fishery Village.jpg",
+  istCover: "Maiden's Tower at the background of Istanbul skyline from the Bosphorus.jpg",
+  kznCover: "Kul Sharif Mosque in Kazan Kremlin, 19 September 2020.jpg",
+  tbsCover: "Fortress and Old Town of Tbilisi at dusk, Tbilisi, Georgia.jpg",
+  mmkCover: "Полярное сияние в Териберке.jpg",
 };
 
 const DEMO = {
@@ -86,6 +91,31 @@ const DEMO = {
     },
   ],
 
+  /* Комната «Куда летим?»: колода городов и друзья организатора (демо).
+     bz: true — город из «Без заграна» (въезд по внутреннему паспорту, места считаются по рейсам);
+     needPassport: true — нужен загранпаспорт; остальные — города России. */
+  room: {
+    organizer: "Саша",
+    fromCity: "Москва",
+    invite: "travel.yandex.ru/go/k7Fq2",
+    deck: [
+      { id: "evn", name: "Ереван", country: "Армения", bz: true, photo: PHOTO.evnCover, note: "Каскад и вид на Арарат", price: 24300 },
+      { id: "kgd", name: "Калининград", country: "Россия", photo: PHOTO.kgdCover, note: "Куршская коса и Балтика", price: 11800 },
+      { id: "ist", name: "Стамбул", country: "Турция", needPassport: true, photo: PHOTO.istCover, note: "Босфор и рынки", price: 27400 },
+      { id: "msq", name: "Минск", country: "Беларусь", bz: true, photo: PHOTO.msqCover, note: "Старый город на Свислочи", price: 14200 },
+      { id: "kzn", name: "Казань", country: "Россия", photo: PHOTO.kznCover, note: "Кремль и татарская кухня", price: 8600 },
+      { id: "tbs", name: "Тбилиси", country: "Грузия", needPassport: true, photo: PHOTO.tbsCover, note: "Серные бани и вино", price: 22900 },
+      { id: "ala", name: "Алматы", country: "Казахстан", bz: true, photo: PHOTO.alaCover, note: "Горы в 25 минутах от центра", price: 31800 },
+      { id: "mmk", name: "Мурманск", country: "Россия", photo: PHOTO.mmkCover, note: "Северное сияние и Териберка", price: 16400 },
+    ],
+    friends: [
+      { id: "kate", name: "Катя", color: "#ff9f6b", passport: "foreign", likes: ["evn", "ist", "kzn", "msq", "tbs"] },
+      { id: "anya", name: "Аня", color: "#9a86f0", passport: "internal", likes: ["evn", "kgd", "msq", "mmk"] },
+      { id: "dima", name: "Дима", color: "#3fb37f", passport: "foreign", likes: ["evn", "ala", "kzn", "ist"] },
+      { id: "lesha", name: "Лёша", color: "#4aa3df", passport: "foreign", likes: ["msq", "kzn", "kgd"] },
+    ],
+  },
+
   /* Демо-выдача других разделов */
   other: {
     stay: [
@@ -94,14 +124,14 @@ const DEMO = {
       { name: "Квартира у набережной", meta: "4,6 · 210 отзывов", price: 5600, photo: PHOTO.flat2 },
     ],
     avia: [
-      { time: "07:20 — 11:15", route: "SVO → AER", dur: "3 ч 55 мин", note: "Прямой", price: 8900 },
-      { time: "12:05 — 16:00", route: "VKO → AER", dur: "3 ч 55 мин", note: "Прямой", price: 10400 },
-      { time: "18:40 — 00:35", route: "DME → AER", dur: "5 ч 55 мин", note: "1 пересадка", price: 7600 },
+      { time: "07:20 – 11:15", route: "SVO → AER", dur: "3 ч 55 мин", note: "Прямой", price: 8900 },
+      { time: "12:05 – 16:00", route: "VKO → AER", dur: "3 ч 55 мин", note: "Прямой", price: 10400 },
+      { time: "18:40 – 00:35", route: "DME → AER", dur: "5 ч 55 мин", note: "1 пересадка", price: 7600 },
     ],
     train: [
-      { time: "06:43 — 10:39", route: "Ленинградский вокзал → Московский вокзал", dur: "3 ч 56 мин", note: "Скоростной, сидячий", price: 4300 },
-      { time: "13:30 — 17:25", route: "Ленинградский вокзал → Московский вокзал", dur: "3 ч 55 мин", note: "Скоростной, сидячий", price: 5100 },
-      { time: "23:55 — 08:05", route: "Ленинградский вокзал → Московский вокзал", dur: "8 ч 10 мин", note: "Купе", price: 6200 },
+      { time: "06:43 – 10:39", route: "Ленинградский вокзал → Московский вокзал", dur: "3 ч 56 мин", note: "Скоростной, сидячий", price: 4300 },
+      { time: "13:30 – 17:25", route: "Ленинградский вокзал → Московский вокзал", dur: "3 ч 55 мин", note: "Скоростной, сидячий", price: 5100 },
+      { time: "23:55 – 08:05", route: "Ленинградский вокзал → Московский вокзал", dur: "8 ч 10 мин", note: "Купе", price: 6200 },
     ],
     weekend: [
       { name: "Подольск", photo: "assets/img/weekend-podolsk.jpg" },
@@ -115,5 +145,7 @@ const DEMO = {
     [PHOTO.msqCover, "Vadim Sazanovich"], [PHOTO.msqTrinity, "Wikimedia Commons"], [PHOTO.msqUpper, "Wikimedia Commons"],
     [PHOTO.hotel1, "Tim36272"], [PHOTO.hotel2, "Kurt Kaiser"], [PHOTO.hotel3, "Wikimedia Commons"],
     [PHOTO.flat1, "Shixart1985"], [PHOTO.flat2, "Jarosław Ceborski"], [PHOTO.flat3, "Tim Collins"],
+    [PHOTO.kgdCover, "A.Savin"], [PHOTO.istCover, "Radosław Botev"], [PHOTO.kznCover, "FingerWiki"],
+    [PHOTO.tbsCover, "LeontinaVarlamonva"], [PHOTO.mmkCover, "Tmb2508"],
   ],
 };

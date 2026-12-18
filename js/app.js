@@ -19,7 +19,7 @@
     const b = d(to);
     return a.getMonth() === b.getMonth() ? `${a.getDate()} – ${b.getDate()} ${MONTHS_SHORT[b.getMonth()]}` : `${a.getDate()} ${MONTHS_SHORT[a.getMonth()]} – ${b.getDate()} ${MONTHS_SHORT[b.getMonth()]}`;
   }
-  const rangeLong = (from, to) => { const a = d(from), b = d(to); return `${a.getDate()} ${MONTHS_SHORT[a.getMonth()]} — ${b.getDate()} ${MONTHS_SHORT[b.getMonth()]}`; };
+  const rangeLong = (from, to) => { const a = d(from), b = d(to); return `${a.getDate()} ${MONTHS_SHORT[a.getMonth()]} – ${b.getDate()} ${MONTHS_SHORT[b.getMonth()]}`; };
   const dayLabel = (s) => { const x = d(s); return `${WD[x.getDay()]}, ${x.getDate()} ${MONTHS_SHORT[x.getMonth()]}`; };
   const reduced = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -63,6 +63,10 @@
     lastTab: "stay",
     profile: { hasPassport: false }, // демо: в профиле нет загранпаспорта → целевая аудитория
     onbDismissed: false,
+    room: null, // открытая комната «Куда летим?»
+    // Остальные комнаты пользователя. Демо: одна прошедшая поездка, чтобы было видно архив
+    rooms: [{ id: "r-sep", stage: "live", size: 3, from: "2026-09-12", to: "2026-09-14", myPassport: "internal", picked: ["kzn", "kgd", "mmk"], deckIds: ["kzn", "kgd", "mmk"],
+      myLikes: ["kzn", "kgd"], joined: { kate: true, anya: true, dima: false, lesha: false }, dima: null, nudged: true, last: null, result: "kzn" }],
   });
   let S = fresh();
   try { const raw = sessionStorage.getItem(KEY); if (raw) S = { ...S, ...JSON.parse(raw) }; } catch (e) { /* хранилище недоступно */ }
@@ -117,6 +121,12 @@
   }
   function parentOf(path) {
     const p = path.split("/");
+    if (path === "room/vote") return "room/pick";
+    if (path === "room/pick") return "room/new";
+    if (path === "room/new") return "";
+    if (p[0] === "rooms") return p.length > 1 ? "rooms" : "";
+    if (p[0] === "room") return p.length > 1 ? "room" : "";
+    if (p[0] === "join") return p.length > 1 ? "join" : "room";
     if (p[0] === "bz" && p.length > 1) return p.slice(0, -1).join("/");
     if (p[0] === "bz") return "search/bz";
     if (p[0] === "results") return "search/" + p[1];
@@ -141,6 +151,7 @@
       track("shared_link_open", { path: parsed.path });
     }
     path = parsed.path;
+    syncRole(path);
     const { parts } = parsed;
     let view;
     if (!parts.length) view = Home();
@@ -150,13 +161,24 @@
     else if (parts[0] === "bz" && parts[2] === "flights") view = Flights(parts[1]);
     else if (parts[0] === "bz" && parts[2] === "stays") view = Stays(parts[1]);
     else if (parts[0] === "bz") view = City(parts[1]);
+    else if (path === "room/new") view = RoomNew();
+    else if (path === "room/pick") view = RoomPick();
+    else if (path === "room/vote") view = Vote("me");
+    else if (path === "room/match") view = Match();
+    else if (path === "rooms") view = RoomsList();
+    else if (parts[0] === "rooms") view = RoomPast(parts[1]);
+    else if (parts[0] === "room") view = Room();
+    else if (path === "join/vote") view = Vote("friend");
+    else if (path === "join/done") view = JoinDone();
+    else if (path === "join/room") view = GuestRoom();
+    else if (parts[0] === "join") view = Join();
     else view = Home();
     mount(view, dir);
   }
 
   function mount(view, dir) {
     const page = document.createElement("section");
-    page.className = "page" + (view.white ? " white" : "");
+    page.className = "page" + (view.white ? " white" : "") + (view.cls ? " " + view.cls : "");
     page.innerHTML = view.html;
     const old = current;
     if (cleanup) { cleanup(); cleanup = null; }
@@ -229,6 +251,8 @@
                 <span>${label}</span>
               </button>`).join("")}
           </nav>
+          ${roomBannerHtml()}
+          ${roomsStripHtml()}
           ${showOnb ? `
           <section class="onb" id="onb" aria-label="Новый раздел">
             <img src="assets/img/tile-nozagran.svg" alt="" width="60" height="60">
@@ -239,23 +263,24 @@
             </div>
             <button class="onb-x press" data-act="onbClose" aria-label="Скрыть">${I.close.replace('width="26" height="26"', 'width="18" height="18"')}</button>
           </section>` : ""}
-          <div class="row-head" style="margin-top:${showOnb ? 30 : 34}px"><h2 class="h2">Продолжить поиск</h2></div>
+          <div class="row-head" style="margin-top:30px"><h2 class="h2">Продолжить поиск</h2></div>
           <button class="continue press" data-act="tile" data-tile="avia">
             <span class="icon-box">${I.plane}</span>
-            <span><b>Москва — Стамбул</b><span class="meta"><span>${I.cal} 18 дек</span><span>${I.person} 1</span></span></span>
+            <span><b>Москва → Стамбул</b><span class="meta"><span>${I.cal} 18 дек</span><span>${I.person} 1</span></span></span>
           </button>
           <div class="row-head"><h2 class="h2">Недавно смотрели</h2><span class="all">Все</span></div>
           <div class="hscroll">
             <div class="recent"><div class="ph"><img src="${WM(PHOTO.flat3, 640)}" alt="" loading="lazy"><span class="heart">${I.heart}</span></div><b>Апарт-отель «Кремлёвский»</b><small>Казань · 4,8</small></div>
             <div class="recent"><div class="ph"><img src="${WM(PHOTO.hotel2, 640)}" alt="" loading="lazy"><span class="heart">${I.heart}</span></div><b>Гостиница «Волжская»</b><small>Казань · 4,7</small></div>
           </div>
-          <p class="demo-note">Концепт для продуктового кейса, не официальный сервис. Цены, рейсы и наличие мест демонстрационные. Демо-профиль: <button data-act="toggleProfile">${S.profile.hasPassport ? "с загранпаспортом" : "без загранпаспорта"}</button> · <button data-act="tour">Смотреть сценарий</button> · <button data-act="events">События аналитики</button> · <button data-act="credits">Фото: Wikimedia Commons</button></p>
+          <p class="demo-note">Концепт для продуктового кейса, не официальный сервис. Цены, рейсы и наличие мест демонстрационные. Демо-профиль: <button data-act="toggleProfile">${S.profile.hasPassport ? "с загранпаспортом" : "без загранпаспорта"}</button> · <button data-act="tourRoom">Смотреть сценарий</button> ·<button data-act="events">События аналитики</button> · <button data-act="credits">Фото: Wikimedia Commons</button></p>
         </div>
       </div>`,
       lightStatus: false,
       mount() {
         track("tile_impression", { tile: "no_zagran", place: "home", segment: isTarget() ? "no_passport" : "has_passport" });
         if (showOnb) track("onboarding_shown", { place: "home" });
+        track("tile_impression", { tile: "room", place: "home_banner" });
       },
     };
   }
@@ -335,7 +360,7 @@
           <div class="chips">${chip("any", "Всё равно")}${chip("hotels", "Отели")}${chip("flats", "Квартиры")}</div>
           <input class="field" data-bind="stay.city" placeholder="Город или название" value="${esc(s.city)}">
         </div>
-        ${rowBtn("pickStayDates", "Когда", s.from ? rangeLabel(s.from, s.to) : "Заезд — выезд", !s.from)}
+        ${rowBtn("pickStayDates", "Когда", s.from ? rangeLabel(s.from, s.to) : "Заезд и выезд", !s.from)}
         ${rowBtn("pickStayGuests", "Гости", s.guests + " " + plural(s.guests, "гость", "гостя", "гостей"))}`;
     }
     if (tab === "avia") {
@@ -428,6 +453,7 @@
         <div class="res-head"><button class="icon-btn press" data-act="back" aria-label="Назад">${I.back}</button>${bzPill()}<button class="icon-btn press" data-act="share" aria-label="Отправить друзьям">${I.share}</button></div>
         <div class="page-scroll" style="background:#fff">
           <div class="res-sub">Только по внутреннему паспорту РФ, без пересадок за границей</div>
+          <div style="padding:0 18px 4px">${roomCtaHtml("results")}</div>
           <div class="res-list" id="bzlist">${[0, 1].map(() => '<div class="skel"></div>').join("")}</div>
           <div class="res-foot">Цены и наличие мест демонстрационные · <button data-act="simError">Демо: ошибка сети</button></div>
         </div>`,
@@ -556,7 +582,7 @@
             <div class="sec"><h2 class="h2">Как добраться</h2>
               <button class="route press" data-go="bz/${id}/flights">
                 <span class="icon-box">${I.plane}</span>
-                <span><b>Москва — ${c.name}</b><small>Прямой рейс · ${flights[0].out.dur}</small>
+                <span><b>Москва → ${c.name}</b><small>Прямой рейс · ${flights[0].out.dur}</small>
                 <span class="big">от ${rub(minF)}<span>за ${p.adults} чел, туда-обратно</span></span></span>
                 <span class="chev">${I.chev}</span>
               </button>
@@ -599,7 +625,7 @@
     return {
       white: true,
       html: `
-        ${listHead("Москва — " + c.name, `${rangeLabel(p.from, p.to)} · ${p.adults} ${plural(p.adults, "пассажир", "пассажира", "пассажиров")} · туда-обратно`)}
+        ${listHead("Москва → " + c.name, `${rangeLabel(p.from, p.to)} · ${p.adults} ${plural(p.adults, "пассажир", "пассажира", "пассажиров")} · туда-обратно`)}
         <div class="page-scroll" style="background:#fff">
           <div class="note-strip">${I.passport.replace('width="30" height="30"', 'width="20" height="20"')}<span>По внутреннему паспорту РФ: прямые рейсы, без пересадок за границей</span></div>
           <div class="list">${fl.map((f, i) => `
@@ -655,14 +681,14 @@
       metaHtml = dm(rangeLabel(s.from, s.to), s.guests);
       const nights = Math.max(1, Api.nightsBetween(s.from, s.to));
       const list = s.kind === "flats" ? [o.stay[2], o.stay[1]] : s.kind === "hotels" ? [o.stay[0], o.stay[1]] : o.stay;
-      items = list.map((h) => `<button class="stay-card press" style="width:100%" data-act="toast" data-msg="В прототипе подробно проработан раздел «Без заграна». Здесь — демо-выдача.">
+      items = list.map((h) => `<button class="stay-card press" style="width:100%" data-act="toast" data-msg="В прототипе подробно проработан раздел «Без заграна». Здесь демо-выдача.">
         <span class="ph"><img src="${WM(h.photo, 400)}" alt="" loading="lazy"></span>
         <span class="info"><b>${h.name}</b><span class="rating">${h.meta}</span><span class="price"><b>${rub(h.price * nights)}</b><small>за ${nights} ${plural(nights, "ночь", "ночи", "ночей")}</small></span></span></button>`).join("");
     } else if (tab === "avia" || tab === "train") {
       const s = S[tab]; const isA = tab === "avia";
-      title = `${s.fromCity || "Москва"} — ${s.toCity || (isA ? "Сочи" : "Санкт-Петербург")}`;
+      title = `${s.fromCity || "Москва"} → ${s.toCity || (isA ? "Сочи" : "Санкт-Петербург")}`;
       metaHtml = dm(isA ? rangeLabel(s.from, s.to) : rangeLabel(s.from), s.pax);
-      items = o[tab].map((f) => `<button class="offer press" style="text-align:left;width:100%" data-act="toast" data-msg="В прототипе подробно проработан раздел «Без заграна». Здесь — демо-выдача.">
+      items = o[tab].map((f) => `<button class="offer press" style="text-align:left;width:100%" data-act="toast" data-msg="В прототипе подробно проработан раздел «Без заграна». Здесь демо-выдача.">
         <div class="top"><div class="sum"><b>${rub(f.price * s.pax)}</b><small>${f.note} · ${f.dur}</small></div></div>
         <div style="margin-top:12px;font-size:20px;font-weight:700">${f.time}</div><div class="muted" style="font-size:14px;margin-top:2px">${f.route}</div></button>`).join("");
     } else {
@@ -678,6 +704,804 @@
         <div class="page-scroll" style="background:#fff"><div class="res-list">${items}</div><div class="res-foot">Демо-выдача. Цены вымышленные.</div></div>`,
     };
   }
+
+  /* =====================================================================
+     Комната «Куда летим?»: компания выбирает город вместе.
+     Организатор создаёт комнату → отправляет ссылку в свой чат → друзья
+     отвечают в браузере (паспорт + свайпы) → комната сама убирает города,
+     куда кого-то не пустят или где не хватит мест → матч → билеты.
+     ===================================================================== */
+  const R = DEMO.room;
+  /* Логика организатора:
+     1) условия: откуда, когда, сколько вас, ваш паспорт;
+     2) сервис подбирает города, как «Куда угодно»: прямой рейс туда и обратно
+        на эти даты и места на всю компанию; организатор убирает лишние;
+     3) организатор голосует первым и отправляет одну ссылку в общий чат;
+     4) друзья появляются в комнате, только когда сами открыли ссылку и ответили:
+        имена и паспорта приходят от них, сервис их заранее не знает. */
+  const newRoom = () => ({
+    id: "r" + Date.now().toString(36),
+    from: S.bz.from, to: S.bz.to, // у каждой комнаты свои даты
+    result: null, // город, на котором остановились
+    stage: "new", // new → voted (голос организатора есть) → live (ссылка отправлена)
+    size: 4, // сколько вас, вместе с организатором
+    myPassport: S.profile.hasPassport ? "foreign" : "internal",
+    picked: null, // выбранные организатором города; null = все подобранные
+    myLikes: [],
+    joined: { kate: false, anya: false, dima: false, lesha: false },
+    dima: null, // ответ, если за Диму прошли в прототипе
+    nudged: false,
+    last: null, // последнее событие для ленты
+  });
+  const room = () => (S.room || (S.room = newRoom()));
+  const G = () => room().size;
+  const roomFrom = (r = room()) => r.from || S.bz.from;
+  const roomTo = (r = room()) => r.to || S.bz.to;
+  const seatsOf = (c) => (c.bz ? Api.seats(c.id, { from: roomFrom(), to: roomTo() }) : 9);
+
+  /* ---------- Несколько комнат ----------
+     Открытая комната лежит в S.room, остальные в S.rooms. Пустой черновик (не дошли до голоса) в список не попадает. */
+  const MAX_ACTIVE = 5;
+  const WD_GEN = ["воскресенья", "понедельника", "вторника", "среды", "четверга", "пятницы", "субботы"];
+  const dateOf = (iso) => new Date(iso + "T12:00:00");
+  const dm = (d) => `${d.getDate()} ${MONTHS_GEN[d.getMonth()]}`;
+  /* Голосование закрывается за 3 дня до вылета: остаётся время купить билеты */
+  const deadlineOf = (r = room()) => { const d = dateOf(roomFrom(r)); d.setDate(d.getDate() - 3); return d; };
+  const cityById = (id) => R.deck.find((c) => c.id === id);
+  function withRoom(r, fn) { const cur = S.room; S.room = r; try { return fn(); } finally { S.room = cur; } }
+  const allRooms = () => [...(S.room && S.room.stage !== "new" ? [S.room] : []), ...(S.rooms || [])];
+  const isPast = (r) => roomTo(r) < DEMO.today;
+  const activeRooms = () => allRooms().filter((r) => !isPast(r));
+  function roomStatus(r) {
+    if (isPast(r)) return { key: "past", text: r.result ? `Поездка в ${cityById(r.result).name} прошла` : "Даты прошли" };
+    if (r.result) return { key: "decided", text: `Выбрали ${cityById(r.result).name}` };
+    if (r.stage !== "live") return { key: "draft", text: "Ссылка ещё не отправлена" };
+    return withRoom(r, () => {
+      const c = roomCalc();
+      if (c.all) return { key: "ready", text: "Все ответили · подведите итог" };
+      return { key: "wait", text: `Ждём ещё ${r.size - c.joined.length} · лидирует ${c.winner ? c.winner.name : "пока никто"}` };
+    });
+  }
+  function switchRoom(id) {
+    if (S.room && S.room.id === id) return S.room;
+    const i = (S.rooms || []).findIndex((x) => x.id === id);
+    if (i < 0) return null;
+    const r = S.rooms.splice(i, 1)[0];
+    if (S.room && S.room.stage !== "new") S.rooms.unshift(S.room);
+    S.room = r; clearSim(); save(); return r;
+  }
+
+  /* Подборка под условия организатора. Паспорта друзей пока неизвестны, поэтому их не учитываем:
+     такие города уберутся сами, когда кто-то из друзей ответит. */
+  function candidates() {
+    const r = room();
+    return R.deck.map((c) => {
+      let skip = null;
+      if (seatsOf(c) < r.size) skip = `На рейсе только ${seatsOf(c)} ${plural(seatsOf(c), "место", "места", "мест")}`;
+      else if (c.needPassport && r.myPassport === "internal") skip = "Вам нужен загранпаспорт";
+      return { ...c, skip };
+    });
+  }
+  const pickedIds = () => {
+    const ok = candidates().filter((c) => !c.skip).map((c) => c.id);
+    const r = room();
+    return r.picked ? r.picked.filter((id) => ok.includes(id)) : ok;
+  };
+  /* После голоса организатора набор городов фиксируется. Если потом поменяется состав, город не пропадает молча,
+     а уходит в «Не подходят компании» с причиной (например, мест на рейсе меньше, чем людей) */
+  const roomDeck = () => { const r = room(); const ids = r.deckIds || pickedIds(); return R.deck.filter((c) => ids.includes(c.id)); };
+
+  function members() {
+    const r = room();
+    const me = { id: "me", name: "Вы", initial: R.organizer[0], color: "#fbd439", passport: r.myPassport, likes: r.myLikes, joined: true };
+    const fr = R.friends
+      .map((f) => { const m = { ...f, ...(f.id === "dima" && r.dima ? r.dima : {}) }; return { ...m, initial: m.name[0].toUpperCase(), joined: !!r.joined[f.id] }; })
+      .filter((f) => f.joined)
+      .slice(0, r.size - 1);
+    const slots = Array.from({ length: Math.max(0, r.size - 1 - fr.length) }, (_, k) => ({ id: "slot" + k, name: "", initial: "", color: "#fff", joined: false, slot: true }));
+    return [me, ...fr, ...slots];
+  }
+  const freeSlots = () => members().filter((m) => m.slot).length;
+  /* Главное правило комнаты: город остаётся, только если туда пустят каждого ответившего и на рейсе хватит мест на всю компанию */
+  function roomCalc() {
+    const r = room();
+    const ms = members(), joined = ms.filter((m) => m.joined);
+    const cities = roomDeck().map((c, i) => {
+      const seats = seatsOf(c);
+      const blocker = c.needPassport ? joined.find((m) => m.passport === "internal") : null;
+      // Итог подвели раньше: паспорт не ответивших неизвестен, поэтому города, где нужен загранпаспорт, не берём
+      const unknown = c.needPassport && r.early && joined.length < r.size;
+      let reason = null;
+      // Чей паспорт, не раскрываем: компании достаточно знать, что город подходит не всем
+      if (blocker) reason = "Загранпаспорт есть не у всех";
+      else if (unknown) reason = "Не все указали паспорт";
+      else if (seats < r.size) reason = `На рейсе только ${seats} ${plural(seats, "место", "места", "мест")}`;
+      const voters = joined.filter((m) => (m.likes || []).includes(c.id));
+      return { ...c, i, seats, reason, voters };
+    });
+    const ok = cities.filter((c) => !c.reason).sort((a, b) => b.voters.length - a.voters.length || a.i - b.i);
+    const out = cities.filter((c) => c.reason);
+    return { ms, joined, ok, out, winner: ok[0], all: joined.length === r.size };
+  }
+  const avatar = (m, cls = "") => m.slot
+    ? `<span class="ava slot ${cls}" aria-label="Свободное место"></span>`
+    : `<span class="ava ${cls}" style="--c:${m.color}" title="${esc(m.name)}">${esc(m.initial)}</span>`;
+  const cardBg = (c, w = 900) => c.photo ? `<img src="${WM(c.photo, w)}" alt="" loading="lazy">` : "";
+  const countWord = (n) => ["", "один", "двое", "трое", "четверо", "пятеро", "шестеро", "семеро", "восьмеро"][n] || n;
+  const slotsHtml = (n, cls = "sm") => `<span class="ava ${cls}" style="--c:#fbd439">Вы</span>` + Array.from({ length: n - 1 }, () => `<span class="ava slot ${cls}"></span>`).join("");
+
+  /* Главная точка входа: отдельная плашка раздела на главной */
+  function roomBannerHtml() {
+    const fan = [R.deck[3], R.deck[0], R.deck[4]];
+    return `<button class="room-banner press" data-act="roomStart" data-place="home_banner" aria-label="Поездка компанией: куда летим?">
+      <span class="rb-tx">
+        <span class="rb-eyebrow">Поездка компанией <em class="new">new</em></span>
+        <span class="rb-title">Куда летим?</span>
+        <span class="rb-sub">Одна ссылка в чат, каждый свайпает города, а мы находим тот, куда полетят все</span>
+        <span class="rb-foot"><span class="rb-btn">Собрать компанию</span></span>
+      </span>
+      <span class="rb-fan" aria-hidden="true">${fan.map((c, i) => `<span class="rb-card c${i}" style="background:${c.grad || "#c9b48f"}">${cardBg(c, 300)}</span>`).join("")}</span>
+    </button>`;
+  }
+  /* Перекрёстный вход из подборки «Без заграна» */
+  function roomCtaHtml(place) {
+    return `<button class="room-cta press" data-act="roomStart" data-place="${place}">
+      <span class="room-cta-avas">${slotsHtml(3)}</span>
+      <span class="room-cta-tx"><b>Едете компанией?</b><small>Соберите голоса в «Куда летим?»: учтём паспорт каждого и места на рейсе</small></span>
+      <span class="chev">${I.chev}</span>
+    </button>`;
+  }
+  ACTIONS.roomStart = (t) => {
+    track("entry_click", { entry: "room_" + (t.dataset.place || "form") });
+    if (activeRooms().length >= MAX_ACTIVE) { toast(`Активных комнат может быть до ${MAX_ACTIVE}. Завершите или удалите одну из них`); return; }
+    if (S.room && S.room.stage !== "new") { S.rooms = [S.room, ...(S.rooms || [])]; }
+    clearSim();
+    S.room = newRoom();
+    if (t.dataset.again) { const src = allRooms().find((x) => x.id === t.dataset.again); if (src) S.room.size = src.size; }
+    save();
+    go("room/new");
+  };
+
+  /* ---------- 1. Условия поездки (организатор) ---------- */
+  function RoomNew() {
+    const r = room();
+    const seg = (v, l) => `<button class="seg-btn" data-act="roomPassport" data-v="${v}" aria-pressed="${r.myPassport === v}">${l}</button>`;
+    return {
+      white: true,
+      html: `
+        ${listHead("Поездка компанией", "Шаг 1 из 3")}
+        <div class="page-scroll" style="background:#fff">
+          <div class="rn-hero">
+            <div class="rn-slots" id="rnSlots">${slotsHtml(r.size, "lg")}</div>
+            <h2 class="h2">Куда летим компанией?</h2>
+            <p>Подберём города, куда полетят все</p>
+          </div>
+          <div class="form" style="padding-bottom:150px">
+            ${rowBtn("toast", "Откуда", R.fromCity).replace('data-act="toast"', 'data-act="toast" data-msg="Демо: город вылета берём из прошлых поисков или геопозиции"')}
+            ${rowBtn("pickRoomDates", "Когда", rangeLabel(roomFrom(), roomTo()))}
+            ${rowBtn("pickRoomSize", "Сколько вас", `${r.size} ${plural(r.size, "человек", "человека", "человек")}`)}
+            <div class="card tight"><div class="seg-title">Ваш паспорт</div><div class="seg2" id="pass">${seg("internal", "Только внутренний")}${seg("foreign", "Есть загран")}</div></div>
+          </div>
+        </div>
+        <div class="bottom-bar"><button class="btn btn-yellow" data-act="roomToPick">Подобрать города</button></div>`,
+      mount() { track("room_create_open", {}); },
+    };
+  }
+  ACTIONS.roomPassport = (t) => {
+    room().myPassport = t.dataset.v; save();
+    document.querySelectorAll("#pass .seg-btn").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.v === t.dataset.v)));
+  };
+  ACTIONS.pickRoomDates = () => openCalendar({ mode: "range", from: roomFrom(), to: roomTo(), title: "Когда" }, (a, b) => { const r = room(); r.from = S.bz.from = a; r.to = S.bz.to = b; save(); render("room/new", "none"); });
+  ACTIONS.pickRoomSize = () => openCounter({ title: "Сколько вас", label: "Вместе с вами", sub: "Можно примерно: точное число соберётся по ответам", value: room().size, min: 2, max: 8 },
+    (v) => { room().size = v; save(); render("room/new", "none"); });
+  ACTIONS.roomToPick = () => {
+    const r = room(); r.picked = null; r.deckIds = null; save();
+    track("room_create", { passport: r.myPassport, size: r.size, from: roomFrom(), to: roomTo() });
+    go("room/pick");
+  };
+
+  /* ---------- 2. Города для голосования: подбирает сервис, правит организатор ---------- */
+  function RoomPick() {
+    const r = room();
+    const all = candidates(), ok = all.filter((c) => !c.skip), skipped = all.filter((c) => c.skip);
+    const sel = new Set(pickedIds());
+    const tag = (c) => c.bz ? "Без загранпаспорта" : c.needPassport ? "Нужен загранпаспорт" : "Россия";
+    return {
+      html: `
+        ${listHead("Города", `Шаг 2 из 3 · ${rangeLabel(roomFrom(), roomTo())}`)}
+        <div class="page-scroll">
+          <div class="pick">
+            <div class="pick-sum">
+              <b>${ok.length} ${plural(ok.length, "город", "города", "городов")} для ${r.size}</b>
+              <span>Прямые рейсы, места есть на всех. Лишнее можно снять</span>
+            </div>
+            <div class="pick-grid" id="pickGrid">${ok.map((c) => `
+              <button class="pk press" data-act="togglePick" data-id="${c.id}" aria-pressed="${sel.has(c.id)}" style="background:${c.grad || "#c9b48f"}">
+                ${cardBg(c, 400)}
+                <span class="pk-check" aria-hidden="true">${I.check}</span>
+                <span class="pk-tx"><span class="pk-tag">${tag(c)}</span><b>${c.name}</b><small>от ${rub(c.price)}</small></span>
+              </button>`).join("")}
+              <button class="pk pk-add press" data-act="toast" data-msg="Демо: можно добавить свой город, если туда есть прямой рейс и места на всех">${I.plus || "+"}<span>Свой город</span></button>
+            </div>
+            ${skipped.length ? `<h3 class="rl-h muted-h">Не вошли <span>${skipped.length}</span></h3>
+            <div class="rlist">${skipped.map((c) => `<div class="rc out"><span class="rc-ph" style="background:${c.grad || "#c9b48f"}">${cardBg(c, 200)}</span><span class="rc-tx"><b>${c.name}</b><span class="why">${esc(c.skip)}</span></span></div>`).join("")}</div>` : ""}
+          </div>
+        </div>
+        <div class="bottom-bar"><button class="btn btn-yellow" id="pickGo" data-act="roomToVote"></button></div>`,
+      mount(page) {
+        const sync = () => {
+          const n = pickedIds().length, b = $("#pickGo", page);
+          b.textContent = n >= 2 ? `Голосовать первым · ${n} ${plural(n, "город", "города", "городов")}` : "Оставьте хотя бы 2 города";
+          b.disabled = n < 2;
+        };
+        sync(); page.addEventListener("pick-change", sync);
+        track("room_candidates_shown", { shown: ok.length, skipped: skipped.map((c) => c.id).join(",") || "-" });
+      },
+    };
+  }
+  ACTIONS.togglePick = (t) => {
+    const r = room(); const ids = new Set(pickedIds()); const id = t.dataset.id;
+    ids.has(id) ? ids.delete(id) : ids.add(id);
+    r.picked = R.deck.map((c) => c.id).filter((x) => ids.has(x)); save();
+    t.setAttribute("aria-pressed", String(ids.has(id)));
+    track("room_candidate_toggle", { city: id, on: ids.has(id) });
+    t.closest(".page").dispatchEvent(new Event("pick-change"));
+  };
+  ACTIONS.roomToVote = () => { room().deckIds = pickedIds(); save(); track("room_candidates_done", { picked: pickedIds().length }); go("room/vote"); };
+
+  /* ---------- 2. Свайп-голосование (организатор и друг по ссылке) ---------- */
+  function Vote(mode) {
+    const r = room();
+    const passport = mode === "me" ? r.myPassport : (r.dimaDraft || "foreign");
+    const base = roomDeck();
+    const hidden = passport === "internal" ? base.filter((c) => c.needPassport) : [];
+    const deck = base.filter((c) => !hidden.includes(c));
+    const chip = (c) => c.bz ? `${I.check} По внутреннему паспорту` : c.needPassport ? "Нужен загранпаспорт" : "Россия";
+    return {
+      cls: "violet", lightStatus: true,
+      html: `
+        ${mode === "friend" ? browserBar() : ""}
+        <div class="vote-top"><button class="icon-btn press" data-act="back" aria-label="Назад">${I.back}</button><div class="t"><b>${mode === "me" ? "Шаг 3 из 3" : "Куда хочется?"}</b><small id="vProg">1 из ${deck.length}</small></div><span class="icon-btn"></span></div>
+        ${hidden.length ? `<div class="vote-note">${hidden.map((c) => c.name).join(" и ")} скрыли: нужен загранпаспорт</div>` : ""}
+        <div class="deck" id="deck">${deck.map((c, i) => `
+          <div class="swipe" data-id="${c.id}" style="z-index:${deck.length - i};background:${c.grad || "#c9b48f"}">
+            ${cardBg(c, 900)}
+            <span class="stamp yes">Хочу</span><span class="stamp no">Не то</span>
+            <div class="sw-in"><span class="sw-chip">${chip(c)}</span><b>${c.name}</b><small>${c.country} · ${c.note}</small></div>
+          </div>`).join("")}
+        </div>
+        <div class="vote-btns">
+          <button class="vb no press" data-vote="0" aria-label="Не то">${I.close}</button>
+          <button class="vb undo press" data-undo aria-label="Вернуть прошлую карточку" disabled><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg></button>
+          <button class="vb yes press" data-vote="1" aria-label="Хочу">${I.heart}</button>
+        </div>
+        <div class="vote-hint"></div>`,
+      mount(page) {
+        /* Карточки ведут себя как физические (WWDC «Designing Fluid Interfaces»):
+           1:1 за пальцем с учётом точки захвата, порог 10 px до начала жеста,
+           решение по спроецированной точке остановки (импульс), вылет со скоростью
+           пальца, мягкий возврат с лёгким перелётом, перехват карточки на лету
+           и отмена последнего свайпа без блокировки ввода. */
+        const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+        const cards = [...page.querySelectorAll(".swipe")];
+        const votes = []; // [{id, like}] — история для отмены
+        let i = 0, finishTimer = 0;
+        const prog = $("#vProg", page), undoBtn = $("[data-undo]", page), deckEl = $("#deck", page);
+        const W = () => deckEl.clientWidth || 320;
+        const haptic = () => { try { navigator.vibrate && navigator.vibrate(8); } catch (e) { /* нет вибрации */ } };
+        const stamps = (c, x) => {
+          c.querySelector(".yes").style.opacity = String(Math.max(0, Math.min(1, x / 90)));
+          c.querySelector(".no").style.opacity = String(Math.max(0, Math.min(1, -x / 90)));
+        };
+        // Стопка: карточки под верхней. progress 0..1 — насколько верхнюю уже утащили (следующая «подрастает» навстречу)
+        const layout = (progress = 0) => cards.forEach((c, k) => {
+          const d2 = k - i;
+          if (d2 <= 0) return;
+          const depth = Math.max(0, Math.min(d2, 2) - (d2 === 1 ? progress : 0));
+          c.style.transition = progress ? "none" : "";
+          c.style.transform = `translateY(${depth * 14}px) scale(${1 - depth * 0.05})`;
+          c.style.opacity = d2 > 2 ? "0" : "1";
+        });
+        const sync = () => {
+          prog.textContent = `${Math.min(i + 1, cards.length)} из ${cards.length}`;
+          undoBtn.disabled = votes.length === 0;
+        };
+        layout(); sync();
+
+        const finish = () => {
+          const likes = votes.filter((v) => v.like).map((v) => v.id);
+          track("vote_done", { who: mode, likes: likes.length, of: cards.length });
+          if (mode === "me") { r.myLikes = likes; r.stage = "voted"; save(); go("room", { replace: true }); }
+          else {
+            r.dima = { passport, likes, name: r.dimaName || "Дима" }; r.joined.dima = true;
+            r.last = `Голос от гостя: ${r.dimaName || "Дима"}`;
+            save(); go("join/done", { replace: true });
+          }
+        };
+        /* Вылет: продолжаем движение со скоростью пальца (vx, vy в px/с) */
+        const fly = (c, like, x = 0, y = 0, vx = 0, vy = 0) => {
+          const dir = like ? 1 : -1;
+          const targetX = dir * (W() + 160);
+          const speed = Math.max(Math.abs(vx), 1400); // кнопка = условный бросок 1400 px/с
+          const dur = Math.max(0.18, Math.min(0.42, Math.abs(targetX - x) / speed));
+          const ty = y + (vy || -120) * dur;
+          c.style.transition = reduce ? "opacity .2s ease" : `transform ${dur}s cubic-bezier(.2,.7,.3,1), opacity ${dur}s ease`;
+          if (reduce) c.style.opacity = "0";
+          else c.style.transform = `translate(${targetX}px, ${ty}px) rotate(${dir * 22}deg)`;
+          c.dataset.gone = "1";
+          c.style.pointerEvents = "none";
+        };
+        const decide = (like, g = {}) => {
+          if (i >= cards.length) return;
+          const c = cards[i];
+          votes.push({ id: c.dataset.id, like });
+          track("vote", { who: mode, city: c.dataset.id, like, via: g.vx !== undefined ? "swipe" : "button" });
+          stamps(c, like ? 90 : -90);
+          fly(c, like, g.x, g.y, g.vx, g.vy);
+          haptic();
+          i += 1; layout(); sync();
+          if (i >= cards.length) finishTimer = setTimeout(finish, reduce ? 250 : 420);
+        };
+        const undo = () => {
+          if (!votes.length) return;
+          clearTimeout(finishTimer);
+          const v = votes.pop(); i -= 1;
+          const c = cards[i];
+          delete c.dataset.gone; c.style.pointerEvents = "";
+          track("vote_undo", { who: mode, city: v.id });
+          // Возвращается тем же путём, каким ушла (пространственная согласованность)
+          c.style.transition = reduce ? "opacity .2s ease" : "transform .5s cubic-bezier(.34,1.25,.64,1), opacity .2s ease";
+          c.style.opacity = "1"; c.style.transform = ""; stamps(c, 0);
+          layout(); sync();
+        };
+        page.querySelectorAll("[data-vote]").forEach((b) => b.addEventListener("click", () => decide(b.dataset.vote === "1")));
+        undoBtn.addEventListener("click", undo);
+
+        // ---- Жест ----
+        let g = null; // {c, id, ox, oy, x, y, started, sign, hist}
+        const live = (c) => { const m = new DOMMatrixReadOnly(getComputedStyle(c).transform); return { x: m.m41, y: m.m42 }; };
+        const onDown = (e) => {
+          const c = cards[i];
+          if (!c || !c.contains(e.target) || c.dataset.gone) return;
+          // Перехват на лету: стартуем с текущего положения на экране, а не с целевого
+          const p = reduce ? { x: 0, y: 0 } : live(c);
+          c.style.transition = "none"; c.style.transform = `translate(${p.x}px, ${p.y}px) rotate(${p.x / 18}deg)`;
+          const rect = c.getBoundingClientRect();
+          g = { c, id: e.pointerId, ox: e.clientX - p.x, oy: e.clientY - p.y, x: p.x, y: p.y, started: Math.abs(p.x) > 2,
+            sign: e.clientY - rect.top < rect.height * 0.6 ? 1 : -1, hist: [{ x: p.x, y: p.y, t: e.timeStamp }] };
+          c.setPointerCapture(e.pointerId);
+        };
+        const onMove = (e) => {
+          if (!g || e.pointerId !== g.id) return;
+          const x = e.clientX - g.ox, y = e.clientY - g.oy;
+          if (!g.started && Math.hypot(x - g.x, y - g.y) < 10) return; // гистерезис: случайное касание не двигает карточку
+          g.started = true; g.x = x; g.y = y;
+          g.hist.push({ x, y, t: e.timeStamp }); if (g.hist.length > 6) g.hist.shift();
+          g.c.style.transform = `translate(${x}px, ${y * 0.35}px) rotate(${(x / 18) * g.sign}deg)`;
+          stamps(g.c, x);
+          layout(Math.min(1, Math.abs(x) / (W() * 0.5)));
+        };
+        const onUp = (e) => {
+          if (!g || e.pointerId !== g.id) return;
+          const { c, x, y, hist, started } = g; g = null;
+          if (!started) { c.style.transition = ""; c.style.transform = ""; return; }
+          // Скорость по последним ~100 мс
+          const last = hist[hist.length - 1];
+          const first = hist.find((h) => last.t - h.t <= 100) || hist[0];
+          const dt = Math.max(16, last.t - first.t) / 1000;
+          const vx = (last.x - first.x) / dt, vy = (last.y - first.y) / dt;
+          // Проекция точки остановки (функция Apple, затухание 0.99 — бодрее обычного скролла)
+          const projected = x + (vx / 1000) * 0.99 / (1 - 0.99);
+          // Бросок засчитываем, если импульс и смещение смотрят в одну сторону и палец прошёл хотя бы 48 px
+          const flick = Math.abs(projected) > W() * 0.38 && Math.abs(x) > 48 && Math.sign(projected) === Math.sign(x);
+          if (flick || Math.abs(x) > W() * 0.45) decide(x > 0, { x, y: y * 0.35, vx, vy });
+          else {
+            // Возврат с небольшим перелётом: перед этим был импульс пальца
+            c.style.transition = reduce ? "transform .2s ease" : "transform .45s cubic-bezier(.34,1.3,.64,1)";
+            c.style.transform = ""; stamps(c, 0); layout();
+          }
+        };
+        deckEl.addEventListener("pointerdown", onDown);
+        deckEl.addEventListener("pointermove", onMove);
+        deckEl.addEventListener("pointerup", onUp);
+        deckEl.addEventListener("pointercancel", onUp);
+        const onKey = (e) => {
+          if (e.key === "ArrowRight") decide(true);
+          else if (e.key === "ArrowLeft") decide(false);
+          else if ((e.metaKey || e.ctrlKey) && e.key === "z") undo();
+        };
+        document.addEventListener("keydown", onKey);
+        return () => { clearTimeout(finishTimer); document.removeEventListener("keydown", onKey); };
+      },
+    };
+  }
+
+  /* ---------- 3. Приглашение: так ссылка выглядит в чате друзей ---------- */
+  const inviteUrl = () => location.origin + location.pathname + "#/join";
+  async function copyInvite() {
+    if (T.on) return; // в автопроходе буфер обмена не трогаем
+    try { await navigator.clipboard.writeText(inviteUrl()); } catch (e) { /* нет доступа к буферу */ }
+  }
+  /* Приглашение — просто ссылка. Своего чата нет: организатор отправляет её компании там, где они и так общаются */
+  function openInvite() {
+    openSheet(`
+      <div class="s-head"><h2 class="h3">Позовите друзей</h2><small>ждём ещё ${freeSlots()}</small></div>
+      <div class="s-body">
+        <p class="sheet-lead">Отправьте компании, куда удобно</p>
+        <div class="link-box"><span>${R.invite}</span><button class="btn btn-yellow btn-small press" data-invite="copy">Скопировать</button></div>
+        <p class="sheet-note">Откроется в приложении, а без него в браузере, без регистрации</p>
+      </div>`, (sh) => {
+      track("invite_preview", {});
+      sh.addEventListener("click", async (e) => {
+        const b = e.target.closest("[data-invite]"); if (!b) return;
+        if (b.dataset.invite === "copy") {
+          await copyInvite();
+          track("invite_copied", { place: "invite_sheet" });
+          const r = room(); r.stage = "live"; r.last = "Ссылка скопирована. Ждём ответы"; save();
+          closeSheet(); render("room", "none");
+          toast("Ссылка скопирована. Друзья появятся в комнате, когда ответят");
+        }
+      });
+    });
+  }
+
+  /* ---------- 4. Живая комната ---------- */
+  let simTimers = [];
+  const clearSim = () => { simTimers.forEach(clearTimeout); simTimers = []; };
+  function joinFriend(id, text) {
+    const r = room(); if (r.joined[id] || freeSlots() === 0) return;
+    const before = new Set(roomCalc().out.map((c) => c.id));
+    r.joined[id] = true;
+    const after = roomCalc();
+    const dropped = after.out.filter((c) => !before.has(c.id));
+    r.last = text + (dropped.length ? ` → убрали ${dropped.map((c) => c.name).join(", ")}` : "");
+    save();
+    track("room_answer", { member: id, dropped: dropped.map((c) => c.id).join(",") || "-" });
+    dropped.forEach((c) => track("room_city_excluded", { city: c.id, reason: c.reason.startsWith("На ") ? "seats" : "passport" }));
+    if (current && current.isConnected && (current.dataset.view === "room" || current.dataset.view === "guest")) paintRoom(current, new Set(dropped.map((c) => c.id)), id);
+  }
+  function roomBodyHtml(calc, fresh = new Set(), newMember = "", viewer = "org") {
+    const r = room();
+    const guest = viewer === "guest";
+    // Гость видит ту же комнату, но «Вы» — это он, а организатор подписан по имени
+    const label = (m) => m.slot ? "&nbsp;" : guest && m.id === "me" ? R.organizer : guest && m.id === "dima" ? "Вы" : m.name;
+    const answered = calc.joined.length;
+    const waiting = calc.ms.filter((m) => !m.joined);
+    const status = (m) => m.slot ? (r.stage === "live" ? "ждём" : "свободно") : m.id === "me" ? "организатор" : "голос есть";
+    const row = (c, out) => `
+      <div class="rc${out ? " out" : ""}${fresh.has(c.id) ? " just" : ""}" data-city="${c.id}">
+        <span class="rc-ph" style="background:${c.grad || "#c9b48f"}">${cardBg(c, 200)}</span>
+        <span class="rc-tx"><b>${c.name}</b>${out ? `<span class="why">${esc(c.reason)}</span>` : `<small>${c.country}${c.bz ? " · по внутреннему паспорту" : ""}</small>`}</span>
+        ${out ? "" : `<span class="rc-votes"><span class="stack">${c.voters.map((m) => avatar(m, "xs")).join("")}</span><small>${c.voters.length} из ${G()}</small></span>`}
+      </div>`;
+    return `
+      ${r.last ? `<div class="live" id="live"><i></i><span>${esc(r.last)}</span></div>` : ""}
+      <div class="card members">
+        <div class="mem-head"><b>Компания</b><small>${answered} из ${G()} ответили</small>${!guest && !r.result ? `<button class="mem-edit press" data-act="roomSize">Изменить</button>` : ""}</div>
+        <div class="bar"><i style="width:${Math.round((answered / G()) * 100)}%"></i></div>
+        <div class="mem-list">${calc.ms.map((m) => `
+          <div class="mem${m.slot ? " wait" : ""}${newMember === m.id ? " pop" : ""}" data-id="${m.id}">${avatar(m)}<b>${label(m)}</b><small>${status(m)}</small></div>`).join("")}
+        </div>
+        ${guest ? (waiting.length ? `<button class="nudge press" data-act="guestCopy">Ждём ещё ${waiting.length} · скопировать ссылку</button>` : "")
+          : r.stage !== "live" ? `<button class="nudge press" data-act="invite">Скопировать ссылку для компании</button>`
+          : waiting.length ? `<button class="nudge press" data-act="nudge"${r.nudged ? " disabled" : ""}>${r.nudged ? "Ссылка скопирована" : `Ждём ещё ${waiting.length} · скопировать ссылку`}</button>` : ""}
+      </div>
+      <div class="deadline">${I.cal} Голосование до ${WD_GEN[deadlineOf().getDay()]}, ${dm(deadlineOf())}</div>
+      <h3 class="rl-h">Подходят всем <span>${calc.ok.length}</span></h3>
+      <div class="rlist" id="okList">${calc.ok.map((c) => row(c, false)).join("")}</div>
+      ${calc.out.length ? `<h3 class="rl-h muted-h">Не подходят компании <span>${calc.out.length}</span></h3>
+      <div class="rlist">${calc.out.map((c) => row(c, true)).join("")}</div>` : ""}`;
+  }
+  const finishLabel = (calc) => room().result ? `Итог: ${cityById(room().result).name} · билеты и жильё` : calc.all ? `Подвести итог: ${calc.winner ? calc.winner.name : "нет города"}`
+    : room().stage === "live" && calc.joined.length >= 2 ? `Подвести итог раньше · ${calc.joined.length} из ${G()}`
+    : `Ждём ответы · ${calc.joined.length} из ${G()}`;
+  function paintRoom(page, fresh, newMember) {
+    // Город сначала уходит из «Подходят всем» (сжимается на месте), потом появляется внизу с причиной
+    const leaving = [...page.querySelectorAll("#okList .rc")].filter((el) => fresh.has(el.dataset.city));
+    if (leaving.length && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      leaving.forEach((el) => { el.style.height = el.offsetHeight + "px"; el.getBoundingClientRect(); el.classList.add("leaving"); });
+      setTimeout(() => paintNow(page, fresh, newMember), 420);
+    } else paintNow(page, fresh, newMember);
+  }
+  function paintNow(page, fresh, newMember) {
+    if (!page.isConnected) return;
+    const calc = roomCalc();
+    $("#roomBody", page).innerHTML = roomBodyHtml(calc, fresh, newMember, page.dataset.view === "guest" ? "guest" : "org");
+    const btn = $("#finish", page);
+    if (btn) { btn.textContent = finishLabel(calc); btn.classList.toggle("ready", calc.all); }
+    const gs = $("#guestState", page);
+    if (gs) gs.innerHTML = guestStateHtml(calc);
+  }
+  function Room() {
+    const r = room();
+    if (r.stage === "new") { r.stage = "voted"; save(); }
+    const calc = roomCalc();
+    return {
+      html: `
+        <div class="list-head"><button class="icon-btn press" data-act="roomBack" aria-label="Назад">${I.back}</button><div class="t"><b>Куда летим?</b><small>${R.fromCity} · ${rangeLabel(roomFrom(), roomTo())} · ${G()} ${plural(G(), "человек", "человека", "человек")}</small></div><button class="icon-btn press" data-act="invite" aria-label="Позвать друзей">${I.share}</button></div>
+        <div class="page-scroll"><div class="room-body" id="roomBody">${roomBodyHtml(calc)}</div></div>
+        <div class="bottom-bar"><button class="btn btn-yellow${calc.all ? " ready" : ""}" id="finish" data-act="finish">${finishLabel(calc)}</button></div>`,
+      mount(page) {
+        page.dataset.view = "room";
+        track("room_open", { answered: calc.joined.length, stage: r.stage });
+        if (r.stage === "voted") { simTimers.push(setTimeout(openInvite, 450)); }
+        // Демо: Катя открывает ссылку почти сразу, Аня — через пару секунд, Дима молчит до напоминания
+        if (r.stage === "live" && !r.joined.kate) simTimers.push(setTimeout(() => joinFriend("kate", "Катя открыла ссылку и проголосовала"), 1400));
+        if (r.stage === "live" && !r.joined.anya) simTimers.push(setTimeout(() => joinFriend("anya", "Аня проголосовала"), 4600));
+        if (r.stage === "live" && r.nudged && !r.joined.dima) simTimers.push(setTimeout(() => joinFriend("dima", "Дима проголосовал после напоминания"), 2200));
+        if (r.stage === "live" && r.nudged && r.size >= 5 && !r.joined.lesha) simTimers.push(setTimeout(() => joinFriend("lesha", "Лёша проголосовал"), 3400));
+        return clearSim;
+      },
+    };
+  }
+  ACTIONS.invite = () => openInvite();
+  /* Из комнаты назад ведём не к шагам создания, а туда, где комнаты живут: в список или на главную */
+  ACTIONS.roomBack = () => { const to = allRooms().length > 1 ? "rooms" : ""; history.replaceState({ i: 0 }, "", "#/" + to); idx = 0; render(to, "back"); };
+  /* Состав можно менять, пока нет итога. Меньше, чем уже ответили, поставить нельзя.
+     Если мест на рейсе не хватает на новый состав, город уходит в «Не подходят» с причиной. */
+  ACTIONS.roomSize = () => {
+    const r = room(), answered = roomCalc().joined.length;
+    openCounter({ title: "Сколько вас", label: "Вместе с вами", sub: answered > 1 ? `Уже ответили ${answered}, меньше поставить нельзя` : "Можно поменять, пока нет итога", value: r.size, min: Math.max(2, answered), max: 8 }, (v) => {
+      if (v === r.size) return;
+      const old = r.size, before = new Set(roomCalc().out.map((c) => c.id));
+      r.size = v;
+      const dropped = roomCalc().out.filter((c) => !before.has(c.id));
+      const back = (() => { r.size = old; const o = new Set(roomCalc().out.map((c) => c.id)); r.size = v; return roomCalc().ok.filter((c) => o.has(c.id)); })();
+      r.last = (v > old ? `Добавили ${v - old === 1 ? "место" : (v - old) + " места"}` : "Убрали свободное место")
+        + (dropped.length ? ` → убрали ${dropped.map((c) => c.name).join(", ")}` : "")
+        + (back.length ? ` → вернули ${back.map((c) => c.name).join(", ")}` : "");
+      if (v > old && r.stage === "live") r.nudged = false; // новым людям нужна ссылка
+      save();
+      track("room_size_change", { from: old, to: v, dropped: dropped.map((c) => c.id).join(",") || "-" });
+      dropped.forEach((c) => track("room_city_excluded", { city: c.id, reason: "seats" }));
+      render("room", "none");
+      if (v > old) setTimeout(openInvite, 350);
+    });
+  };
+  ACTIONS.nudge = (t) => {
+    const r = room(); r.nudged = true; save();
+    track("nudge_click", { waiting: freeSlots() });
+    copyInvite();
+    t.disabled = true; t.textContent = "Ссылка скопирована";
+    toast("Ссылка скопирована. Напомните о ней компании");
+    if (!r.joined.kate) simTimers.push(setTimeout(() => joinFriend("kate", "Катя проголосовала"), 1200));
+    if (!r.joined.anya) simTimers.push(setTimeout(() => joinFriend("anya", "Аня проголосовала"), 2400));
+    if (!r.joined.dima) simTimers.push(setTimeout(() => joinFriend("dima", "Дима проголосовал после напоминания"), 3600));
+    if (r.size >= 5 && !r.joined.lesha) simTimers.push(setTimeout(() => joinFriend("lesha", "Лёша проголосовал"), 4800));
+  };
+  ACTIONS.finish = () => {
+    if (room().result) { go("room/match"); return; }
+    const calc = roomCalc();
+    if (calc.all) {
+      if (!calc.winner) { toast("Нет города, который подходит всем. Сдвиньте даты или добавьте свой город"); return; }
+      go("room/match"); return;
+    }
+    if (room().stage !== "live") { toast("Сначала скопируйте ссылку и отправьте компании"); return; }
+    if (calc.joined.length < 2) { toast("Пока ответили только вы. Подождите хотя бы одного друга"); return; }
+    openEarly(calc);
+  };
+  /* Итог раньше срока: не ждём последних. Их голоса не учитываем, а паспорт неизвестен,
+     поэтому города, где нужен загранпаспорт, в итог не берём. Места на рейсе по-прежнему считаем на всю компанию */
+  function openEarly(calc) {
+    const r = room(), left = r.size - calc.joined.length;
+    const preview = (() => { r.early = true; const c = roomCalc(); r.early = false; return c; })();
+    const lost = calc.ok.filter((c) => !preview.ok.some((x) => x.id === c.id));
+    openSheet(`
+      <div class="s-head"><h2 class="h3">Итог раньше?</h2><small>ответили ${calc.joined.length} из ${r.size}</small></div>
+      <div class="s-body">
+        <p class="sheet-lead">${left === 1 ? "Не ждём последнего: его голос не учтём" : `Не ждём ещё ${left}: их голоса не учтём`}. Места на рейсе всё равно держим на всех ${r.size}.</p>
+        ${lost.length ? `<p class="sheet-note">Мы не знаем их паспорт, поэтому ${lost.map((c) => c.name).join(" и ")} в итог не попадут.</p>` : ""}
+        ${preview.winner ? `<div class="early-win"><span class="rc-ph" style="background:${preview.winner.grad || "#c9b48f"}">${cardBg(preview.winner, 200)}</span><span><small>Итог сейчас</small><b>${preview.winner.name}</b></span><em>${preview.winner.voters.length} из ${calc.joined.length}</em></div>` : `<p class="sheet-note">Без их ответов подходящего города нет. Лучше подождать.</p>`}
+      </div>
+      <div class="s-foot col">
+        ${preview.winner ? `<button class="btn btn-yellow" data-early="go">Подвести итог</button>` : ""}
+        <button class="btn btn-white bordered" data-early="wait">Подождать ещё</button>
+      </div>`, (sh) => {
+      track("finish_early_open", { answered: calc.joined.length, size: r.size });
+      sh.addEventListener("click", (e) => {
+        const b = e.target.closest("[data-early]"); if (!b) return;
+        closeSheet();
+        if (b.dataset.early === "go") { r.early = true; save(); track("finish_early", { answered: calc.joined.length, size: r.size }); go("room/match"); }
+      });
+    });
+  }
+
+  /* ---------- 5. Матч ---------- */
+  function Match() {
+    const calc = roomCalc(), w = calc.winner;
+    if (!w) return Room();
+    const n = w.voters.length, everyone = n === G();
+    const next = calc.ok.slice(1, 3);
+    return {
+      cls: "violet", lightStatus: true,
+      html: `
+        <div class="vote-top"><button class="icon-btn press" data-act="back" aria-label="Назад">${I.back}</button><div class="t"></div><span class="icon-btn"></span></div>
+        <div class="page-scroll">
+          <div class="match">
+            <div class="m-fan">
+              ${next.map((c, k) => `<div class="m-card m-side s${k}" style="background:${c.grad || "#c9b48f"}">${cardBg(c, 400)}<b>${c.name}</b></div>`).join("")}
+              <div class="m-card main" style="background:${w.grad || "#c9b48f"}">${cardBg(w, 700)}<b>${w.name}</b><span class="stack">${w.voters.map((m) => avatar(m, "xs")).join("")}</span></div>
+            </div>
+            <h2 class="m-title">${everyone ? `Все ${countWord(G())} за ${w.name}!` : `${n} из ${G()} за ${w.name}`}</h2>
+            <p class="m-sub">${room().early ? `Итог подвели раньше: ответили ${calc.joined.length} из ${G()} · ` : ""}${R.fromCity} · ${rangeLabel(roomFrom(), roomTo())} · места на рейсе есть для ${G()}${w.bz ? " · пускают по внутреннему паспорту" : ""}</p>
+            <div class="promo" id="promo"><b>Вместе дешевле</b><span>−5% на жильё каждому, если бронируете от 3 человек</span></div>
+          </div>
+        </div>
+        <div class="bottom-bar violet-bar">
+          <button class="btn btn-yellow" data-act="matchGo">Смотреть билеты и жильё</button>
+        </div>`,
+      mount() {
+        if (!room().result) { room().result = w.id; save(); }
+        track("match_shown", { city: w.id, votes: n, group: G() });
+        try { navigator.vibrate && navigator.vibrate([12, 60, 18]); } catch (e) { /* нет вибрации */ }
+        track("group_promo_shown", { city: w.id });
+      },
+    };
+  }
+  ACTIONS.matchGo = () => {
+    const w = roomCalc().winner;
+    track("match_cta", { city: w.id, target: "offers" });
+    if (w.bz) { S.bz.adults = G(); S.bz.from = roomFrom(); S.bz.to = roomTo(); save(); go("bz/" + w.id); }
+    else toast(`Демо: откроется поиск билетов Москва → ${w.name} на ${G()} пассажиров`);
+  };
+  /* ---------- Мои комнаты: без отдельной плитки, вход со строки под плашкой и из комнаты ---------- */
+  const thumbOf = (r) => cityById(r.result) || withRoom(r, () => (roomCalc().winner || roomDeck()[0] || R.deck[0]));
+  function roomsStripHtml() {
+    const list = allRooms(); if (!list.length) return "";
+    const act = activeRooms();
+    const sub = act.length ? (act.length === 1 ? roomStatus(act[0]).text : `${act.length} ${plural(act.length, "активная", "активные", "активных")}`) : `Прошедших: ${list.length}`;
+    return `<button class="rooms-strip press" data-act="myRooms">
+      <span class="rs-ph">${list.slice(0, 3).map((r) => { const c = thumbOf(r); return `<span style="background:${c.grad || "#c9b48f"}">${cardBg(c, 120)}</span>`; }).join("")}</span>
+      <span class="rs-tx"><b>Мои комнаты</b><small>${esc(sub)}</small></span><span class="chev">${I.chev}</span></button>`;
+  }
+  ACTIONS.myRooms = () => { track("rooms_open", { count: allRooms().length }); go("rooms"); };
+  function roomCard(r) {
+    const st = roomStatus(r), c = thumbOf(r);
+    const ms = withRoom(r, () => members());
+    return `<button class="rm-card press st-${st.key}" data-act="openRoom" data-id="${r.id}">
+      <span class="rm-ph" style="background:${c.grad || "#c9b48f"}">${cardBg(c, 240)}</span>
+      <span class="rm-tx"><b>${rangeLabel(roomFrom(r), roomTo(r))}</b><small>${R.fromCity} · ${r.size} ${plural(r.size, "человек", "человека", "человек")}</small>
+        <span class="stack">${ms.map((m) => avatar(m, "xs")).join("")}</span></span>
+      <span class="rm-st">${esc(st.text)}</span></button>`;
+  }
+  function RoomsList() {
+    const list = allRooms(), act = list.filter((r) => !isPast(r)), past = list.filter(isPast);
+    return {
+      html: `
+        ${listHead("Мои комнаты", `${act.length} ${plural(act.length, "активная", "активные", "активных")}`)}
+        <div class="page-scroll"><div class="rooms">
+          ${act.length ? `<h3 class="rl-h">Активные <span>${act.length}</span></h3>${act.map(roomCard).join("")}` : `<div class="rooms-empty">Активных комнат нет. Соберите компанию, и мы подберём города, куда полетят все</div>`}
+          ${past.length ? `<h3 class="rl-h muted-h">Прошедшие <span>${past.length}</span></h3>${past.map(roomCard).join("")}<p class="rooms-note">Комнаты прошедших поездок хранятся здесь. Ссылка на них больше не открывается для голосования</p>` : ""}
+        </div></div>
+        <div class="bottom-bar"><button class="btn btn-yellow" data-act="roomStart" data-place="rooms">Новая комната</button></div>`,
+    };
+  }
+  ACTIONS.openRoom = (t) => {
+    const r = allRooms().find((x) => x.id === t.dataset.id); if (!r) return;
+    track("room_reopen", { status: roomStatus(r).key });
+    if (isPast(r)) { go("rooms/" + r.id); return; }
+    switchRoom(r.id);
+    go(r.result ? "room/match" : r.stage === "new" ? "room/new" : "room");
+  };
+  /* Прошедшая поездка: комната только для просмотра, с быстрым повтором той же компанией */
+  function RoomPast(id) {
+    const r = allRooms().find((x) => x.id === id);
+    if (!r) return RoomsList();
+    const c = thumbOf(r), ms = withRoom(r, () => members().filter((m) => !m.slot));
+    return {
+      html: `
+        ${listHead("Комната", rangeLabel(roomFrom(r), roomTo(r)))}
+        <div class="page-scroll"><div class="past">
+          <div class="past-hero" style="background:${c.grad || "#c9b48f"}">${cardBg(c, 800)}<span><small>${r.result ? "Выбрали всей компанией" : "Итог не подвели"}</small><b>${r.result ? c.name : "Даты прошли"}</b></span></div>
+          <div class="card past-card">
+            <div class="mem-head"><b>Компания</b><small>${ms.length} из ${r.size}</small></div>
+            <div class="stack big">${ms.map((m) => avatar(m)).join("")}</div>
+            <p>Поездка прошла ${dm(dateOf(roomTo(r)))}. Голоса и состав сохранены, ссылка для голосования закрыта.</p>
+          </div>
+        </div></div>
+        <div class="bottom-bar col">
+          <button class="btn btn-yellow" data-act="roomStart" data-place="past_again" data-again="${r.id}">Собрать эту компанию снова</button>
+          <button class="btn btn-white" data-act="roomDelete" data-id="${r.id}">Удалить из списка</button>
+        </div>`,
+      mount() { track("room_past_open", { result: r.result || "-" }); },
+    };
+  }
+  ACTIONS.roomDelete = (t) => {
+    S.rooms = (S.rooms || []).filter((x) => x.id !== t.dataset.id);
+    if (S.room && S.room.id === t.dataset.id) S.room = null;
+    save(); track("room_delete", {}); toast("Комната удалена"); back();
+  };
+
+  /* ---------- Гость: открыл ссылку. Есть приложение — открывается в нём; нет — браузер, без регистрации ---------- */
+  const browserBar = () => `<div class="browser-bar"><span>${I.info.replace('width="17" height="17"', 'width="13" height="13"')} ${R.invite}</span></div>`;
+  const appStrip = () => `<button class="app-strip press" data-act="toast" data-msg="Если приложение установлено, ссылка сразу открывает комнату в нём. В прототипе показываем вход гостем из браузера">
+      <img src="assets/img/tile-nozagran.svg" alt="" width="32" height="32"><span><b>Яндекс Путешествия</b><small>Открыть комнату в приложении</small></span><em>Открыть</em></button>`;
+  function Join() {
+    const r = room();
+    const calc = roomCalc();
+    const draft = r.dimaDraft || "foreign";
+    const seg = (v, l) => `<button class="seg-btn" data-act="joinPassport" data-v="${v}" aria-pressed="${draft === v}">${l}</button>`;
+    return {
+      white: true,
+      html: `
+        ${browserBar()}
+        <div class="page-scroll" style="background:#fff">
+          ${appStrip()}
+          <div class="join">
+            <div class="stack big">${calc.ms.map((m) => avatar(m.id === "me" ? { ...m, name: R.organizer } : m)).join("")}</div>
+            <small class="join-who">${R.organizer} зовёт в поездку · ответили ${calc.joined.length} из ${G()}</small>
+            <h2 class="h2">Куда летим ${rangeLabel(roomFrom(), roomTo())}?</h2>
+            <p>Вылет из ${R.fromCity === "Москва" ? "Москвы" : R.fromCity} · ${roomDeck().length} городов на выбор</p>
+            <div class="card tight soft"><div class="seg-title">Как вас зовут</div><input class="field" id="guestName" value="${esc(r.dimaName || "Дима")}" maxlength="20" autocomplete="given-name" aria-label="Имя"></div>
+            <div class="card tight soft"><div class="seg-title">Ваш паспорт</div><div class="seg2" id="jpass">${seg("internal", "Только внутренний")}${seg("foreign", "Есть загран")}</div>
+              <small class="seg-note">Друзья не увидят ваш ответ</small></div>
+          </div>
+        </div>
+        <div class="bottom-bar" style="background:linear-gradient(to top,#fff 70%,rgba(255,255,255,0))"><button class="btn btn-yellow" data-act="joinVote">Выбрать города</button></div>`,
+      mount() { track("invite_open", { source: "link", app_installed: false }); },
+    };
+  }
+  ACTIONS.joinPassport = (t) => {
+    room().dimaDraft = t.dataset.v; save();
+    document.querySelectorAll("#jpass .seg-btn").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.v === t.dataset.v)));
+  };
+  ACTIONS.joinVote = () => {
+    const r = room();
+    const inp = document.querySelector(".page:last-child #guestName") || document.getElementById("guestName");
+    const name = (inp && inp.value.trim()) || "Гость";
+    r.dimaName = name.slice(0, 20); save();
+    track("join_passport", { passport: r.dimaDraft || "foreign", guest: true });
+    go("join/vote");
+  };
+  function JoinDone() {
+    const calc = roomCalc(), w = calc.winner;
+    return {
+      white: true,
+      html: `
+        ${browserBar()}
+        <div class="page-scroll" style="background:#fff">
+          <div class="state join-done">
+            <div class="ok-badge">${I.check.replace('width="15" height="15"', 'width="44" height="44"')}</div>
+            <h3 class="h3">Голос учтён!</h3>
+            <p>${w ? `Пока лидирует ${w.name}` : ""}</p>
+            <button class="btn btn-yellow" data-act="guestRoom">Открыть комнату</button>
+          </div>
+        </div>`,
+      mount() { track("join_done", { passport: (room().dima || {}).passport || "-" }); },
+    };
+  }
+  ACTIONS.guestRoom = () => go("join/room");
+  /* Комната гостя: та же живая комната, но без управления. Подвести итог может только организатор */
+  function guestStateHtml(calc) {
+    return calc.all
+      ? `<b>Ответили все.</b> ${R.organizer} подведёт итог, и здесь появится город и билеты для компании.`
+      : `<b>Ждём ещё ${G() - calc.joined.length}.</b> Итог подведёт ${R.organizer}, когда ответят все.`;
+  }
+  function GuestRoom() {
+    const r = room(), calc = roomCalc();
+    return {
+      html: `
+        ${browserBar()}
+        <div class="list-head"><span class="icon-btn" aria-hidden="true"></span><div class="t"><b>Куда летим?</b><small>Комната ${R.organizer === "Саша" ? "Саши" : R.organizer} · ${rangeLabel(roomFrom(), roomTo())}</small></div><span class="icon-btn" aria-hidden="true"></span></div>
+        <div class="page-scroll">
+          <div class="room-body" id="roomBody">${roomBodyHtml(calc, new Set(), "", "guest")}</div>
+        </div>
+        <div class="bottom-bar col guest-bar">
+          <div class="guest-state" id="guestState">${guestStateHtml(calc)}</div>
+          <button class="btn btn-yellow" data-act="toast" data-msg="Демо: бронировать билеты и жильё гость будет уже в приложении, комната перенесётся туда вместе с голосом">Скачать приложение для брони</button>
+        </div>`,
+      mount(page) {
+        page.dataset.view = "guest";
+        track("guest_room_open", { answered: calc.joined.length });
+        // Пока гость смотрит, остальные тоже отвечают
+        if (r.stage === "live" && !r.joined.kate) simTimers.push(setTimeout(() => joinFriend("kate", "Катя проголосовала"), 1500));
+        if (r.stage === "live" && !r.joined.anya) simTimers.push(setTimeout(() => joinFriend("anya", "Аня проголосовала"), 3500));
+        return clearSim;
+      },
+    };
+  }
+  ACTIONS.guestCopy = (t) => { copyInvite(); track("invite_copied", { place: "guest_room" }); t.textContent = "Ссылка скопирована"; t.disabled = true; toast("Ссылка скопирована"); };
+  ACTIONS.joinBack = () => { history.replaceState({ i: 0 }, "", "#/room"); idx = 0; render("room", "back"); };
 
   /* ---------- Нижняя шторка с перетаскиванием ---------- */
   let sheetState = null;
@@ -738,7 +1562,7 @@
     const head = () => {
       if (!a) return "Выберите даты";
       if (opts.mode === "single") return rangeLabel(a);
-      if (!b) return rangeLabel(a) + " — выберите выезд";
+      if (!b) return rangeLabel(a) + ", выберите выезд";
       const n = Api.nightsBetween(a, b);
       return `${rangeLabel(a, b)}, ${n} ${plural(n, "ночь", "ночи", "ночей")}`;
     };
@@ -827,9 +1651,37 @@
     if (!t) return;
     if (t.dataset.side === "credits") openCredits();
     if (t.dataset.side === "reset") ACTIONS.reset();
-    if (t.dataset.side === "tour") (T.on ? stopTour() : startTour());
+    if (t.dataset.side === "tourRoom") (T.on ? stopTour() : startTour(curRole() === "guest" ? "guest" : "room"));
+    if (t.dataset.side === "role") setRole(t.dataset.role);
+    if (t.dataset.side === "scrollCase") document.getElementById("casePage").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
     if (t.dataset.side === "profile") { if (T.on) stopTour(); setProfile(t.dataset.profile === "has"); }
   });
+
+  /* ---------- Чей экран: организатор или гость. Переключатель только для проверяющего, в интерфейсе его нет ---------- */
+  const curRole = () => (location.hash.replace(/^#\/?/, "").startsWith("join") ? "guest" : "org");
+  function syncRole(path) {
+    const role = (path || "").startsWith("join") ? "guest" : "org";
+    document.querySelectorAll('[data-side="role"]').forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.role === role)));
+  }
+  /* Гость приходит в живую комнату: организатор уже проголосовал и отправил ссылку, друзья ещё не ответили */
+  function prepGuestRoom(force) {
+    if (!force && S.room && S.room.dima) return "join/room";
+    if (!force && S.room && S.room.stage === "live" && !S.room.joined.dima) return "join";
+    if (S.room && S.room.stage !== "new") S.rooms = [S.room, ...(S.rooms || [])];
+    const r = newRoom(); r.myPassport = "foreign"; r.stage = "live"; r.last = "Ссылка отправлена. Ждём ответы";
+    S.room = r;
+    const ids = pickedIds(); r.deckIds = ids;
+    r.myLikes = ["evn", "ist", "msq", "kzn", "tbs", "mmk"].filter((id) => ids.includes(id));
+    save(); return "join";
+  }
+  function setRole(role) {
+    if (T.on) stopTour();
+    clearSim();
+    const r = S.room;
+    const path = role === "guest" ? prepGuestRoom(false) : (r && r.stage !== "new" ? "room" : "");
+    track("demo_role", { role });
+    history.replaceState({ i: 0 }, "", "#/" + path); idx = 0; render(path, "none");
+  }
 
   /* ---------- Автопроход сценария: подсвечивает шаги стеклянной рамкой и нажимает сам ---------- */
   const T = { on: false, layer: null, ring: null, cap: null, run: 0 };
@@ -901,27 +1753,71 @@
     async () => { const el = await waitFor(".res-head .pill"); await focus(el, "Вернулись к подборке: даты и участники сохранились", 3200); },
   ];
 
-  async function startTour() {
+  /* Сценарий компании: комната «Куда летим?» от входа до матча и билетов */
+  const vote = async (like, text, ms = 900) => { const el = await waitFor(`.vb.${like ? "yes" : "no"}`); if (text) await focus(el, text, ms); await tap(el); };
+  /* Короткий сценарий: только ключевые моменты, очевидное не подсвечиваем */
+  const TOUR_ROOM = [
+    async () => { const el = await waitFor(".room-banner"); await focus(el, "Саша хочет слетать с друзьями 7–11 декабря", 2400); await tap(el); },
+    async () => { await tap(await waitFor('#pass [data-v="foreign"]')); const el = await waitFor('[data-act="roomToPick"]'); await focus(el, "Откуда, когда и сколько их. И всё", 2200); await tap(el); },
+    async () => { const el = await waitFor("#pickGrid"); await focus(el, "Города подобрал сервис: прямой рейс и места на всех четверых", 3000); await tap(await waitFor("#pickGo")); },
+    async () => { const el = await waitFor(".swipe"); await focus(el, "Саша свайпает первым", 1800); T.ring.classList.add("hide");
+      for (const like of [true, true, true, true, false, true, true]) { const b = await waitFor(`.vb.${like ? "yes" : "no"}`); await tap(b); } },
+    async () => { const el = await waitFor(".sheet .link-box"); await focus(el, "Одна ссылка для компании. Друг ответит без регистрации, прямо в браузере", 3200); await tap(await waitFor('.sheet [data-invite="copy"]')); },
+    async () => { await waitFor(".rc.just", 9000); await pause(400); const el = await waitFor(".rlist .rc.out"); await focus(el, "Ответили Катя и Аня. Загранпаспорт есть не у всех, поэтому Стамбул и Тбилиси отпали сами", 3800); },
+    async () => { const el = await waitFor('[data-act="nudge"]'); await focus(el, "Дима молчит. Напоминаем той же ссылкой", 2200); await tap(el); },
+    async () => { await waitFor('.mem.pop[data-id="dima"]', 9000); const el = await waitFor("#finish.ready"); await focus(el, "Все ответили", 1600); await tap(el); },
+    async () => { const el = await waitFor(".m-title"); await focus(el, "Все четверо за Ереван, и места на рейсе есть", 2800); },
+    async () => { const el = await waitFor('[data-act="matchGo"]'); await focus(el, "Билеты и жильё уже на четверых", 2000); await tap(el); },
+  ];
+
+  /* Сценарий гостя: ссылка из чата → имя и паспорт → свайпы → комната гостя */
+  const TOUR_GUEST = [
+    async () => { const el = await waitFor(".join .stack"); await focus(el, "Дима получил ссылку от Саши. Приложения у него нет, и комната открылась в браузере", 3400); },
+    async () => { const el = await waitFor("#guestName"); await focus(el, "Только имя. Без регистрации и установки", 2200); },
+    async () => { await tap(await waitFor('#jpass [data-v="foreign"]')); const el = await waitFor("#jpass"); await focus(el, "Паспорт нужен, чтобы убрать города, куда не пустят. Другие этот ответ не увидят", 3000); await tap(await waitFor('[data-act="joinVote"]')); },
+    async () => { const el = await waitFor(".swipe"); await focus(el, "Те же города, что выбрал Саша. Вправо хочу, влево нет", 2400); T.ring.classList.add("hide");
+      for (const like of [true, false, true, true, true, false, false, true]) { const b = [...screen.querySelectorAll(`.vb.${like ? "yes" : "no"}`)].find(inScope); if (!b) break; await tap(b); } },
+    async () => { const el = await waitFor(".join-done"); await focus(el, "Голос учтён. Ушло меньше минуты", 2000); await tap(await waitFor('[data-act="guestRoom"]')); },
+    async () => { await waitFor(".rc.just", 9000); const el = await waitFor("#roomBody"); await focus(el, "Комната живая: видно, кто ответил и какой город лидирует", 3000); },
+    async () => { const el = await waitFor(".rlist .rc.out", 9000); await focus(el, "Ответила Аня: у неё только внутренний паспорт, и Стамбул с Тбилиси ушли вниз", 3400); },
+    async () => { const el = await waitFor(".guest-bar .btn"); await focus(el, "Бронировать уже в приложении. Так гость становится новым пользователем, а потом и организатором", 3600); },
+  ];
+
+  async function startTour(kind) {
     if (T.on) return;
+    const steps = kind === "room" ? TOUR_ROOM : kind === "guest" ? TOUR_GUEST : TOUR;
     T.on = true; const runId = ++T.run;
-    stepNo = 0; stepTotal = TOUR.length + 1;
-    const btn = document.getElementById("tourBtn");
-    if (btn) { btn.classList.add("on"); $("span", btn).textContent = "Остановить"; }
+    stepNo = 0; stepTotal = steps.length + 1;
+    const btn = document.getElementById(kind === "room" || kind === "guest" ? "tourRoomBtn" : "tourBtn");
+    T.btn = btn;
+    if (btn) { btn.classList.add("on"); btn.dataset.label = $("span", btn).textContent; $("span", btn).textContent = "Остановить"; }
     // Начинаем с чистого состояния на главной
-    S = fresh(); save(); history.replaceState({ i: 0 }, "", "#/"); idx = 0; render("", "none");
+    clearSim();
+    S = fresh(); if (kind !== "bz") S.onbDismissed = true;
+    const startPath = kind === "guest" ? prepGuestRoom(true) : "";
+    save(); history.replaceState({ i: 0 }, "", "#/" + startPath); idx = 0; render(startPath, "none");
     T.layer = document.createElement("div"); T.layer.className = "tour-layer";
     T.layer.innerHTML = '<div class="tour-ring hide"></div><div class="tour-cap bottom" role="status" aria-live="polite"><div class="tx"></div><button data-tour="stop">Стоп</button><div class="tour-bar"><i></i></div></div>';
     screen.appendChild(T.layer);
     T.ring = $(".tour-ring", T.layer); T.cap = $(".tour-cap", T.layer);
-    T.layer.addEventListener("click", (e) => { if (e.target.closest('[data-tour="stop"]')) stopTour(); if (e.target.closest('[data-tour="close"]')) stopTour(); });
-    caption("Покажу весь путь: от плитки на главной до рейсов и жилья", 0, stepTotal, "bottom");
+    T.layer.addEventListener("click", (e) => {
+      if (e.target.closest('[data-tour="stop"]') || e.target.closest('[data-tour="close"]')) stopTour();
+      if (e.target.closest('[data-tour="guest"]')) { stopTour(); startTour("guest"); }
+    });
+    caption(kind === "room" ? "Саша собирает друзей в поездку. Смотрим со стороны организатора"
+      : kind === "guest" ? "Теперь та же комната глазами друга, которому пришла ссылка"
+      : "Покажу весь путь: от плитки на главной до рейсов и жилья", 0, stepTotal, "bottom");
     try {
       await pause(2200);
-      for (const step of TOUR) { if (runId !== T.run) return; await step(); }
+      for (const step of steps) { if (runId !== T.run) return; await step(); }
       T.ring.classList.add("hide");
-      caption("Это весь сценарий. Попробуйте сами: поставьте 9 участников и посмотрите, какие даты предложит сервис", stepTotal, stepTotal, "bottom");
+      caption(kind === "room" ? "Сторона организатора готова. Теперь посмотрим, что видит друг, которому пришла ссылка"
+        : kind === "guest" ? "Это весь путь гостя. Переключатель «Чей экран» слева меняет сторону"
+        : "Это весь сценарий. Попробуйте сами: поставьте 9 участников и посмотрите, какие даты предложит сервис", stepTotal, stepTotal, "bottom");
       T.cap.classList.add("final");
-      $('[data-tour="stop"]', T.cap).outerHTML = '<button class="primary" data-tour="close">Пройти самому</button>';
+      $('[data-tour="stop"]', T.cap).outerHTML = kind === "room"
+        ? '<div class="tour-acts"><button class="primary" data-tour="guest" style="flex:1">Смотреть как гость</button><button data-tour="close">Пройти самому</button></div>'
+        : '<button class="primary" data-tour="close">Пройти самому</button>';
     } catch (err) {
       if (err !== STOP) { console.warn("[tour]", err); stopTour(); }
     }
@@ -930,10 +1826,12 @@
     T.on = false; T.run++;
     if (T.layer) T.layer.remove();
     T.layer = T.ring = T.cap = null;
-    const btn = document.getElementById("tourBtn");
-    if (btn) { btn.classList.remove("on"); $("span", btn).textContent = "Смотреть сценарий"; }
+    const btn = T.btn;
+    if (btn) { btn.classList.remove("on"); $("span", btn).textContent = btn.dataset.label || "Смотреть сценарий"; }
+    T.btn = null;
   }
   ACTIONS.tour = () => startTour();
+  ACTIONS.tourRoom = () => startTour("room");
   document.addEventListener("keydown", (e) => { if (e.key === "Escape" && T.on) stopTour(); });
 
   /* Тост */

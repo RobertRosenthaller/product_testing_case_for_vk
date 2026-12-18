@@ -98,6 +98,8 @@ const Api = (() => {
       return out.sort((a, b) => (a.from < b.from ? -1 : 1));
     },
     getCity(id) { return DEMO.cities.find((c) => c.id === id); },
+    /* Свободные места на прямом рейсе туда и обратно (для комнаты «Куда летим?») */
+    seats(id, p) { const c = this.getCity(id); return c ? seatsFor(c, p) : 9; },
     async getFlights(id, p) {
       if (cfg.apiBase) return remote(`/api/no-zagran/cities/${id}/flights`, p);
       return flightsFor(this.getCity(id), p);

@@ -5,29 +5,42 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#f5f5f5">
   <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="description" content="Кликабельный прототип раздела «Без заграна» для Яндекс Путешествий: зарубежные города, куда можно полететь по внутреннему паспорту РФ всей компанией.">
-  <title>Без заграна · прототип для Яндекс Путешествий</title>
+  <meta name="description" content="Кликабельный прототип для Яндекс Путешествий: комната «Куда летим?», где компания выбирает город голосованием по ссылке, и раздел «Без заграна».">
+  <title>Куда летим? · прототип для Яндекс Путешествий</title>
   <link rel="icon" href="assets/img/tile-nozagran.svg" type="image/svg+xml">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="preconnect" href="https://commons.wikimedia.org">
   <link rel="preconnect" href="https://upload.wikimedia.org">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Roboto+Condensed:wght@800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/styles.css">
+  <link rel="stylesheet" href="css/styles.css?v=16">
 </head>
 <body>
   <div class="stage">
     <aside class="side">
       <div class="eyebrow">Яндекс Путешествия · концепт</div>
-      <h1 class="brand"><span>Без заграна</span><img src="assets/img/tile-nozagran.svg" alt="" width="64" height="64"></h1>
-      <p>Зарубежные города, куда вся компания может полететь по внутреннему паспорту РФ, без пересадок за границей.</p>
-      <button class="tour-btn" data-side="tour" id="tourBtn"><svg width="14" height="14" viewBox="0 0 24 24"><path fill="currentColor" d="M7 4.5v15a1 1 0 0 0 1.5.9l12-7.5a1 1 0 0 0 0-1.8l-12-7.5A1 1 0 0 0 7 4.5z"/></svg><span>Смотреть сценарий</span></button>
-      <div class="seg-ctl" role="group" aria-label="Демо-профиль">
-        <span>Демо-профиль</span>
-        <div><button data-side="profile" data-profile="none" aria-pressed="true">Без загранпаспорта</button><button data-side="profile" data-profile="has" aria-pressed="false">С загранпаспортом</button></div>
+      <h1 class="brand"><span>Куда летим?</span></h1>
+      <p class="lead">Комната для поездки компанией. Организатор зовёт друзей одной ссылкой, каждый свайпает города, а сервис оставляет те, куда полетят все: прямой рейс, места на всех и въезд по паспорту каждого.</p>
+
+      <div class="role" role="group" aria-label="Чей экран">
+        <span class="role-l">Чей экран</span>
+        <div class="role-seg">
+          <button data-side="role" data-role="org" aria-pressed="true"><b>Организатор</b><small>Создаёт комнату, подбирает города, копирует ссылку</small></button>
+          <button data-side="role" data-role="guest" aria-pressed="false"><b>Гость</b><small>Открыл ссылку из чата и голосует без приложения</small></button>
+        </div>
       </div>
-      <p class="small">Без загранпаспорта видны онбординг на главной и подсказка в «Авиа» при выборе Стамбула. На <span style="white-space:nowrap">7–11 декабря</span> свободно 3 места до Алматы, 4 до Еревана и 8 до Минска: поставьте 4, а потом 9 участников.</p>
-      <div class="links"><button data-side="reset">Сбросить демо</button><button data-side="credits">Источники фото</button><span>Цены демонстрационные</span></div>
+      <button class="tour-btn" data-side="tourRoom" id="tourRoomBtn"><svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M7 4.5v15a1 1 0 0 0 1.5.9l12-7.5a1 1 0 0 0 0-1.8l-12-7.5A1 1 0 0 0 7 4.5z"/></svg><span>Смотреть сценарий</span></button>
+      <button class="case-link" data-side="scrollCase">Разбор кейса: данные, эффект, метрики, дизайн-система <span aria-hidden="true">↓</span></button>
+
+      <div class="demo-box">
+        <h2>Настройки демо</h2>
+        <p class="small">Друзья в демо отвечают сами: Катя сразу, Аня через пару секунд, Дима после напоминания. В «Сколько вас» поставьте 3, и в подборку попадёт Алматы. Поставьте 5, и уйдёт Ереван (на рейсе 4 места).</p>
+        <div class="seg-ctl" role="group" aria-label="Демо-профиль">
+          <span>Паспорт в профиле</span>
+          <div><button data-side="profile" data-profile="none" aria-pressed="true">Только внутренний</button><button data-side="profile" data-profile="has" aria-pressed="false">Есть загран</button></div>
+        </div>
+        <div class="links"><button data-side="reset">Сбросить демо</button><button data-side="credits">Источники фото</button><span>Цены и места демонстрационные</span></div>
+      </div>
       <div class="events-box"><h2>События аналитики</h2><ul class="events" id="events"></ul></div>
     </aside>
 
@@ -45,9 +58,238 @@
     </div>
   </div>
 
-  <script src="js/config.js"></script>
-  <script src="js/data.js"></script>
-  <script src="js/api.js"></script>
-  <script src="js/app.js"></script>
+
+  <section class="cp" id="casePage" aria-label="Разбор кейса">
+    <header class="cp-head">
+      <span class="cp-eyebrow">Продуктовый кейс для VK · Яндекс Путешествия</span>
+      <h2>Как устроена функция и что она даёт продукту</h2>
+      <p>Сервис помогает компании, когда поездка уже выбрана: бронь жилья на 3–10 гостей и общая «Моя поездка». Сам выбор, куда и когда ехать, проходит в переписке, и до брони доходят не все. «Куда летим?» переносит этот выбор в приложение.</p>
+    </header>
+
+    <div class="cp-block">
+      <div class="cp-title"><span class="cp-num">01</span><h3>Проблема в цифрах</h3></div>
+      <div class="stats">
+        <div class="stat"><b>66%</b><span>путешествуют группами до 5 человек</span><small>Опрос Яндекс Путешествий, 1277 чел., январь 2024</small></div>
+        <div class="stat"><b>30%</b><span>коротких поездок совершают с друзьями. В длинных таких 19%</span><small>«Отелло» (2ГИС), 1000 чел., август 2025</small></div>
+        <div class="stat accent"><b>76%</b><span>задуманных групповых поездок не случаются</span><small>Talker Research, 2000 чел., США, июль 2026</small></div>
+        <div class="stat accent"><b>11 дней</b><span>в среднем уходит на согласование состоявшейся поездки</span><small>Talker Research, 2000 чел., США, июль 2026</small></div>
+      </div>
+      <p class="cp-note">Зарубежные данные показывают направление. Размер проблемы в России считаем по данным сервиса: сколько поисков на 2+ взрослых не доходят до брони.</p>
+    </div>
+
+    <div class="cp-block">
+      <div class="cp-title"><span class="cp-num">02</span><h3>Одна комната, два экрана</h3></div>
+      <div class="roles">
+        <div class="role-card org">
+          <span class="rc-tag">Организатор</span>
+          <ol>
+            <li><b>Плашка на главной.</b> Откуда, когда, сколько вас</li>
+            <li><b>Города подобраны.</b> Прямой рейс и места на всех, лишнее можно снять</li>
+            <li><b>Голосует первым</b> и копирует ссылку в чат компании</li>
+            <li><b>Комната.</b> Кто ответил, лидер, отпавшие города с причиной</li>
+            <li><b>Итог</b>, когда ответили все или раньше. Билеты и жильё на всех</li>
+          </ol>
+        </div>
+        <div class="role-card guest">
+          <span class="rc-tag">Гость по ссылке</span>
+          <ol>
+            <li><b>Ссылка из чата.</b> Без приложения открывается в браузере</li>
+            <li><b>Имя и паспорт.</b> Без регистрации, паспорт другие не видят</li>
+            <li><b>Свайпы</b> по тем же городам и «Голос учтён»</li>
+            <li><b>Комната гостя.</b> Видно, кто ответил и что лидирует</li>
+            <li><b>Бронь в приложении.</b> Здесь гость становится пользователем</li>
+          </ol>
+        </div>
+      </div>
+      <div class="cp-rule"><b>Правило комнаты.</b> Город остаётся, если туда пускают каждого ответившего, есть прямой рейс и на рейсе хватает мест на всех. Чей паспорт мешает, комната не показывает.</div>
+    </div>
+
+    <div class="cp-block two">
+      <div>
+        <div class="cp-title"><span class="cp-num">03</span><h3>Как функция приводит людей</h3></div>
+        <p class="cp-text">Обычно «Поделиться» нажимают по желанию: человек уже получил результат. В комнате итога нет, пока друзья не проголосовали, поэтому ссылку отправляет каждый организатор.</p>
+        <ul class="ticks">
+          <li><b>Низкий порог.</b> Гость отвечает меньше чем за минуту, без установки и регистрации</li>
+          <li><b>Давление без спама.</b> Счётчик «ждём ещё 1» видят все, напоминает организатор, а не сервис</li>
+          <li><b>Повод вернуться.</b> Комната меняется, пока гостя нет: новые ответы, лидер, отпавшие города</li>
+          <li><b>Приложение в момент ценности.</b> Его предлагаем для брони, а не на входе</li>
+        </ul>
+      </div>
+      <figure class="loop-fig" aria-label="Петля: комната, ссылка, ответ гостя, установка, своя комната">
+        <svg viewBox="0 0 320 320" role="img" aria-label="Комната, ссылка, голос гостя, установка приложения, своя комната гостя">
+          <defs><marker id="ar" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="#9b86f5"/></marker></defs>
+          <circle cx="160" cy="160" r="112" fill="none" stroke="#e2dbfa" stroke-width="2" stroke-dasharray="4 6"/>
+          <path d="M196.5 54.1 A112 112 0 0 1 247.0 89.5" fill="none" stroke="#9b86f5" stroke-width="2.5" marker-end="url(#ar)"/>
+          <path d="M272.0 162.0 A112 112 0 0 1 253.9 221.0" fill="none" stroke="#9b86f5" stroke-width="2.5" marker-end="url(#ar)"/>
+          <path d="M192.7 267.1 A112 112 0 0 1 131.0 268.2" fill="none" stroke="#9b86f5" stroke-width="2.5" marker-end="url(#ar)"/>
+          <path d="M68.3 224.2 A112 112 0 0 1 48.2 165.9" fill="none" stroke="#9b86f5" stroke-width="2.5" marker-end="url(#ar)"/>
+          <path d="M70.6 92.6 A112 112 0 0 1 119.9 55.4" fill="none" stroke="#9b86f5" stroke-width="2.5" marker-end="url(#ar)"/>
+          <g class="ln"><circle cx="160.0" cy="48.0" r="31" fill="#fbd439"/><text x="160.0" y="45.0">Комната</text><text x="160.0" y="59.0" class="ev">room_create</text></g>
+          <g class="ln"><circle cx="266.5" cy="125.4" r="31" fill="#fff"/><text x="266.5" y="122.4">Ссылка</text><text x="266.5" y="136.4" class="ev">invite_copied</text></g>
+          <g class="ln"><circle cx="225.8" cy="250.6" r="31" fill="#fff"/><text x="225.8" y="247.6">Голос</text><text x="225.8" y="261.6" class="ev">vote_done</text></g>
+          <g class="ln"><circle cx="94.2" cy="250.6" r="31" fill="#fff"/><text x="94.2" y="247.6">Установка</text><text x="94.2" y="261.6" class="ev">для брони</text></g>
+          <g class="ln"><circle cx="53.5" cy="125.4" r="31" fill="#6f55e8"/><text x="53.5" y="122.4" fill="#fff">Своя</text><text x="53.5" y="136.4" fill="#fff">комната</text></g>
+          <text x="160" y="152" class="big">≈3</text><text x="160" y="176" class="sub">приглашения</text><text x="160" y="192" class="sub">на комнату</text>
+        </svg>
+        <figcaption>Сама по себе петля расти не будет: для этого больше половины гостей должны потом создать свою комнату. Цель: новые пользователи дешевле рекламы.</figcaption>
+      </figure>
+    </div>
+
+    <div class="cp-block" id="model">
+      <div class="cp-title"><span class="cp-num">04</span><h3>Эффект на продукт · модель на 1000 комнат</h3></div>
+      <p class="cp-text">Двигайте допущения: модель показывает, что функция даёт продукту при разных значениях. Стартовые значения взяты для порядка величин, настоящие получаем на шагах проверки.</p>
+      <div class="model">
+        <div class="knobs">
+          <label><span>Приглашений на комнату <output data-o="inv"></output></span><input type="range" min="2" max="6" step="1" value="3" data-k="inv"></label>
+          <label><span>Открыли ссылку <output data-o="open"></output></span><input type="range" min="20" max="90" step="5" value="60" data-k="open"></label>
+          <label><span>Проголосовали из открывших <output data-o="vote"></output></span><input type="range" min="30" max="95" step="5" value="70" data-k="vote"></label>
+          <label><span>Гостей без приложения <output data-o="fresh"></output></span><input type="range" min="10" max="70" step="5" value="40" data-k="fresh"></label>
+          <label><span>Комнат с итогом <output data-o="done"></output></span><input type="range" min="20" max="90" step="5" value="50" data-k="done"></label>
+          <label><span>Из них перешли к билетам <output data-o="go"></output></span><input type="range" min="20" max="90" step="5" value="60" data-k="go"></label>
+          <label><span>Гостей, создавших свою комнату <output data-o="own"></output></span><input type="range" min="0" max="40" step="5" value="10" data-k="own"></label>
+          <button type="button" class="knobs-reset" data-k-reset>Вернуть стартовые значения</button>
+        </div>
+        <div class="model-out">
+          <div class="funnel">
+            <div class="fr"><span>Приглашены</span><i data-bar="inv"></i><b data-v="inv"></b></div>
+            <div class="fr"><span>Открыли ссылку</span><i data-bar="open"></i><b data-v="open"></b></div>
+            <div class="fr"><span>Проголосовали</span><i data-bar="vote"></i><b data-v="vote"></b></div>
+            <div class="fr hl"><span>Новые пользователи</span><i data-bar="fresh"></i><b data-v="fresh"></b></div>
+          </div>
+          <div class="kpis">
+            <div class="kpi y"><small>Новых пользователей на 1000 комнат</small><b data-v="fresh2"></b><span>без рекламного бюджета</span></div>
+            <div class="kpi d"><small>Групп ушли к билетам и жилью</small><b data-v="groups"></b><span data-v="pax"></span></div>
+            <div class="kpi v"><small>Комнат второго круга</small><b data-v="k2"></b><span data-v="kf"></span></div>
+          </div>
+        </div>
+      </div>
+      <div class="effects">
+        <div><b>Привлечение</b><span>Цену такого пользователя сравниваем с текущей ценой установки из рекламы. Это главный довод за функцию</span></div>
+        <div><b>Групповая выручка</b><span>Одна бронь комнаты: билеты на 3–4 человек и жильё на всех. Чек в несколько раз больше одиночного</span></div>
+        <div><b>Частота поездок</b><span>Прошедшая комната уже готовая компания. «Собрать снова» убирает самый долгий шаг: сбор людей</span></div>
+        <div class="cost"><b>Чем платим</b><span>Скидка «Вместе дешевле» −5% на жильё, разработка комнаты и гостевого входа, база правил въезда</span></div>
+      </div>
+      <div class="formula"><small>Деньги за тест</small><b>Доп. выручка = доп. групповые брони × средний чек групповой брони × комиссия − скидка «Вместе дешевле»</b><span>Чек и комиссию берём из своих данных на первом шаге. Из них же считаем минимальный эффект, который имеет смысл ловить.</span></div>
+    </div>
+
+    <div class="cp-block">
+      <div class="cp-title"><span class="cp-num">05</span><h3>Метрики: от кнопки до выручки</h3></div>
+      <div class="tree">
+        <div class="tcol">
+          <small class="tl">Что растёт в продукте</small>
+          <div class="tn biz"><b>Выручка групповых броней</b><span>брони на 3+ человек за 30 дней, чек, комиссия</span></div>
+          <div class="tn biz"><b>Новые пользователи</b><span>установки после ответа гостя, цена против рекламы</span></div>
+          <div class="tn biz"><b>Частота поездок</b><span>повторные комнаты, комнаты гостей за 30 дней</span></div>
+        </div>
+        <div class="tcol cp-mid">
+          <small class="tl">Основная метрика A/B-теста</small>
+          <div class="tn cp-main">
+            <b>Доля организаторов, которые за 14 дней открыли билеты или жильё на 3+ человек на конкретные даты</b>
+            <span>Считаем все такие переходы, откуда бы они ни шли, поэтому каннибализация обычного поиска в метрику не попадёт.</span>
+            <div class="mde"><div><small>база</small><b>≈5%</b></div><i>→</i><div><small>цель</small><b>5,5%</b></div><div><small>в группе</small><b>31 тыс.</b></div><div><small>окно</small><b>14 дней</b></div></div>
+          </div>
+          <p class="cp-why"><b>Почему не бронь.</b> Бронь на компанию зависит от отпусков и зарплат и в коротком тесте почти не сдвинется. Переход к билетам комната меняет сразу. Окно 14 дней, потому что согласование в группе занимает в среднем 11. Бронь смотрим в окне 30 дней и на когортах.</p>
+        </div>
+        <div class="tcol">
+          <small class="tl">Ранние сигналы: работает ли петля</small>
+          <div class="tn"><b>Делятся</b><span><code>invite_copied</code> / <code>room_create</code></span></div>
+          <div class="tn"><b>Открывают</b><span><code>invite_open</code> / <code>invite_copied</code></span></div>
+          <div class="tn"><b>Отвечают</b><span><code>vote_done</code> / <code>invite_open</code></span></div>
+          <div class="tn"><b>Доходят до итога</b><span>доля комнат с итогом, время до итога</span></div>
+        </div>
+      </div>
+      <div class="guards"><small>Барьерные: не должны просесть</small>
+        <span>конверсия приложения в бронь</span><span>отмены групповых броней</span><span>CTR остальных плиток главной</span><span>жалобы на ссылки-приглашения</span><span class="hard">отказы в посадке по документам: ноль</span>
+      </div>
+      <details class="cp-events"><summary>Разметка событий в прототипе</summary>
+        <table>
+          <thead><tr><th>Экран</th><th>События</th><th>Что считаем</th></tr></thead>
+          <tbody>
+            <tr><td>Главная</td><td><code>tile_impression</code> <code>room_create_open</code></td><td>Доля увидевших плашку, которые открыли комнату</td></tr>
+            <tr><td>Условия и голос</td><td><code>room_create</code> <code>room_candidate_toggle</code> <code>vote</code> <code>vote_done</code></td><td>Доля дошедших до голоса</td></tr>
+            <tr><td>Ссылка</td><td><code>invite_preview</code> <code>invite_copied</code></td><td>Доля комнат со ссылкой</td></tr>
+            <tr><td>Гость</td><td><code>invite_open</code> <code>join_passport</code> <code>join_done</code></td><td>Открытие ссылки, доля ответивших</td></tr>
+            <tr><td>Комната</td><td><code>room_answer</code> <code>room_city_excluded</code> <code>nudge_click</code> <code>room_size_change</code> <code>finish_early</code></td><td>Ответы, отпавшие города, напоминания, ранний итог</td></tr>
+            <tr><td>Итог</td><td><code>match_shown</code> <code>match_cta</code></td><td>Доля комнат с итогом</td></tr>
+            <tr><td>Билеты, жильё, заказ</td><td><code>flights_open</code> <code>stays_open</code></td><td>Основная метрика. Брони и выручку за 30 дней берём из заказов</td></tr>
+          </tbody>
+        </table>
+        <p class="cp-note">Все события, кроме заказа, отправляются в прототипе: их видно на панели слева в «Событиях аналитики».</p>
+      </details>
+    </div>
+
+    <div class="cp-block">
+      <div class="cp-title"><span class="cp-num">06</span><h3>Жизнь комнаты и крайние случаи</h3></div>
+      <div class="cases">
+        <div class="cs in"><b>Несколько комнат</b><span>Новая не удаляет старую. Все в «Моих комнатах» под плашкой, активных до пяти</span></div>
+        <div class="cs in"><b>Добавить человека</b><span>«Изменить» в блоке «Компания». Если мест на рейсе меньше, город уходит с причиной</span></div>
+        <div class="cs in"><b>Итог раньше</b><span>Когда ответили хотя бы двое. Города, где нужен загранпаспорт, не берём: паспорт остальных неизвестен</span></div>
+        <div class="cs in"><b>Даты прошли</b><span>Комната уходит в «Прошедшие», ссылка закрывается, голоса сохраняются</span></div>
+        <div class="cs in"><b>Собрать снова</b><span>Новая комната на тот же состав из прошедшей</span></div>
+        <div class="cs"><b>Ничья</b><span>Выше город, за который голосовал организатор, затем более дешёвый</span></div>
+        <div class="cs"><b>Никуда не подходит</b><span>Предлагаем сдвинуть даты или добавить свой город</span></div>
+        <div class="cs"><b>Гостю не хватило места</b><span>Гость видит, что компания собрана, и просит организатора добавить место</span></div>
+      </div>
+      <p class="cp-note"><span class="dot"></span> есть в прототипе: попробуйте в «Моих комнатах» и в блоке «Компания»</p>
+    </div>
+
+    <div class="cp-block two">
+      <div>
+        <div class="cp-title"><span class="cp-num">07</span><h3>Дизайн-система</h3></div>
+        <p class="cp-text">Комната собрана из компонентов приложения: жёлтая кнопка, белые карточки, строки формы, шторки, подборка «Куда угодно». Голосование и итог сделаны в фиолетовом стиле промо «Планы 2027», где люди уже листают карточки.</p>
+        <div class="swatches">
+          <span style="--c:#fbd439"><i></i>Действие<small>#FBD439</small></span>
+          <span style="--c:#6f55e8"><i></i>Голосование<small>#6F55E8</small></span>
+          <span style="--c:#f2effd"><i></i>Комната<small>#F2EFFD</small></span>
+          <span style="--c:#ffffff"><i></i>Карточки<small>#FFFFFF</small></span>
+        </div>
+      </div>
+      <div>
+        <ul class="ticks">
+          <li><b>Новые компоненты.</b> Аватары со свободными местами, карточка-свайп, строка города со счётом и причиной, гостевая страница</li>
+          <li><b>Свайп.</b> Карточка идёт за пальцем, решение по скорости броска, последний голос можно отменить</li>
+          <li><b>Живая комната.</b> Новый участник появляется с анимацией, город уезжает вниз с причиной</li>
+          <li><b>Доступность.</b> Учитываем «уменьшить движение», «уменьшить прозрачность» и «повысить контраст»</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="cp-block">
+      <div class="cp-title"><span class="cp-num">08</span><h3>Как проверяем</h3></div>
+      <div class="cp-steps">
+        <div><small>1 неделя</small><b>Данные и интервью</b><span>Групповые поиски без брони, время до брони, 5–6 интервью с организаторами</span></div>
+        <div><small>2–3 недели</small><b>Дешёвый тест</b><span>«Спросить компанию» на готовой подборке «Выходных». Если делятся и отвечают, делаем комнату</span></div>
+        <div><small>4–5 недель</small><b>MVP</b><span>Комната и гостевой вход за фича-флагом</span></div>
+        <div><small>2–4 недели + окно</small><b>A/B-тест</b><span>Рандомизация по организатору. ≈31 тыс. в группе при базе 5% и эффекте +10%</span></div>
+      </div>
+      <div class="decide">
+        <div class="ok"><small>Раскатываем</small><span>основная метрика выросла, барьерные не хуже контроля</span></div>
+        <div class="cp-mid"><small>Дорабатываем</small><span>комнаты создают, но не доводят до итога</span></div>
+        <div class="stop"><small>Останавливаем</small><span>был отказ в посадке по документам или выросли отмены групповых броней</span></div>
+      </div>
+      <p class="cp-note">Тест петли экономит команде 4–5 недель: если ссылками не делятся, спроса нет и комнату не строим.</p>
+    </div>
+
+    <div class="cp-block">
+      <div class="cp-title"><span class="cp-num">09</span><h3>Риски и что дальше</h3></div>
+      <div class="risks">
+        <div><b>Друзья не отвечают</b><span>Напоминание той же ссылкой. Итог можно подвести раньше, когда ответили хотя бы двое</span></div>
+        <div><b>Места кончились, пока голосовали</b><span>Перед итогом проверяем места. Итог переходит к следующему городу</span></div>
+        <div><b>Ошибка в правилах въезда</b><span>Показываем только правила с источником и датой проверки</span></div>
+        <div><b>Гость не хочет указывать паспорт</b><span>Объясняем зачем и не показываем ответ другим</span></div>
+      </div>
+      <div class="next"><small>Дальше</small><span>Итог для гостя с кнопкой «Собрать свою компанию»</span><span>Превью ссылки в мессенджере</span><span>Бюджет на человека и гибкие даты</span><span>Голосование за жильё</span></div>
+    </div>
+
+    <footer class="cp-foot">
+      <p>Источники: <a href="https://www.cnews.ru/news/line/2024-02-21_yandeks_puteshestviya_pomogut" target="_blank" rel="noopener">CNews, опрос Яндекс Путешествий</a> · <a href="https://yandex.ru/company/news/01-03-04-2025" target="_blank" rel="noopener">Яндекс, «Моя поездка»</a> · <a href="https://www.tourprom.ru/news/77366/" target="_blank" rel="noopener">Турпром, опрос «Отелло»</a> · <a href="https://sg.finance.yahoo.com/news/survey-finds-76-group-trips-125800738.html" target="_blank" rel="noopener">Talker Research</a> · <a href="https://business.inquirer.net/604127/why-3-in-4-travel-plans-go-pfft" target="_blank" rel="noopener">Klook</a> · <a href="https://russianfield.com/zagran" target="_blank" rel="noopener">Russian Field</a></p>
+      <p>Концепт для продуктового кейса, не официальный сервис. Цены, рейсы и места демонстрационные. Фото: Wikimedia Commons.</p>
+    </footer>
+  </section>
+  <script src="js/case.js?v=16" defer></script>
+  <script src="js/config.js?v=16"></script>
+  <script src="js/data.js?v=16"></script>
+  <script src="js/api.js?v=16"></script>
+  <script src="js/app.js?v=16"></script>
 </body>
 </html>
